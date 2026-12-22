@@ -81,6 +81,13 @@ pub fn hourly(json: &str) -> Result<Parsed> {
     Ok(parsed)
 }
 
+/// Afrunder til 8 decimaler. Kvartererne har højst 6, så gennemsnittet af fire har højst 8,
+/// og afrundingen fjerner kun støj fra float-regningen. Python-importen gør det samme,
+/// så de to filer bliver bit-ens.
+fn round_price(value: f64) -> f64 {
+    (value * 1e8).round() / 1e8
+}
+
 /// `DayAheadPrices`: fire kvarterer pr. time, som bliver til et gennemsnit.
 pub fn quarterly(json: &str) -> Result<Parsed> {
     let mut quarters: BTreeMap<DateTime<Utc>, Option<f64>> = BTreeMap::new();
@@ -112,7 +119,7 @@ pub fn quarterly(json: &str) -> Result<Parsed> {
             let sum: f64 = values.iter().flatten().sum();
             parsed.prices.push(Price {
                 hour_utc,
-                price_eur: sum / 4.0,
+                price_eur: round_price(sum / 4.0),
             });
         }
     }
@@ -167,6 +174,19 @@ mod tests {
             parsed.prices[0].hour_utc.to_rfc3339(),
             "2025-12-01T00:00:00+00:00"
         );
+    }
+
+    #[test]
+    fn averages_are_rounded_to_8_decimals() {
+        let rows = ["134.229996", "144.259995", "159.839996", "0.000001"]
+            .iter()
+            .enumerate()
+            .map(|(i, price)| quarter(&format!("2025-12-01T00:{:02}:00", i * 15), price))
+            .collect::<Vec<_>>();
+
+        let parsed = quarterly(&response(&rows)).unwrap();
+
+        assert_eq!(parsed.prices[0].price_eur, 109.582497);
     }
 
     #[test]
