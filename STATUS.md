@@ -16,6 +16,6 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | Backtesting med walk-forward og look-ahead bias | 6 | Færdig | `rust/backtest`, `docs/backtest.md`: 2021-2026, MAE 32,52 mod 34,98, taber i 2022 |
 | Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Færdig | `docs/trusselmodel.md`, `docs/sikkerhed.md`, `make sikkerhed-test` |
 | Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
-| Terraform, Blob Storage, AKS og managed identity | 7 | Skrevet og planlagt, ikke kørt | `infra/azure/`, `deploy/azure/`, `scripts/azure-up.sh` |
-| k3d mod Azure dokumenteret | 7 | Mangler Azure-målingen | `scripts/azure-maal.sh`, `docs/drift.md` |
-| README og forklarende guide | 8 | Mangler | |
+| Terraform, Blob Storage, AKS og managed identity | 7 | Færdig (kørt og revet ned) | `infra/azure/`, `deploy/azure/`, `scripts/azure-up.sh` |
+| k3d mod Azure dokumenteret | 7 | Færdig | `docs/drift.md`, `docs/guide/08-azure.md` |
+| README og forklarende guide | 8 | Færdig | `README.md`, `docs/guide/` |

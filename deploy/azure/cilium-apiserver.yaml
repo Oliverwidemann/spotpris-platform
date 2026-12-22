@@ -1,0 +1,14 @@
+# Cilium lader ikke ipBlock-regler dække API-serveren, og i AKS kan "internet på 443"
+# derfor også ramme den. En deny-regel vinder over alle tilladelser.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-fra-internetjobs
+  namespace: spotpris
+spec:
+  endpointSelector:
+    matchLabels:
+      spotpris/internet: https
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
