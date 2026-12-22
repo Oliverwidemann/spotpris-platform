@@ -16,7 +16,7 @@ Den findes to gange: Python (FastAPI), som kører i klyngen, og Rust (axum). De 
 ## Hvorfor
 
 - **Health og ready er forskellige.** "Lever processen?" afgør, om den skal genstartes. "Kan den svare?" afgør, om den skal have trafik. Manglende data må ikke give genstarter.
-- **Genindlæsning uden genstart.** Ved hvert kald ses, om `current.json` eller prisfilen er ændret. Kan den nye udgave ikke læses, beholdes den gamle.
+- **Genindlæsning uden genstart.** Python-serveren ser ved hvert kald, om `current.json` eller prisfilen er ændret. Rust-serveren gør det i en baggrundstråd hvert 5. sekund, så et langsomt lager ikke blokerer kaldene. Kan den nye udgave ikke læses, beholdes den gamle.
 - **To sprog for at måle i stedet for at gætte.**
 
 ## Hvad målingen viste

@@ -65,19 +65,21 @@ Forventet pris, mens klyngen kører (listepriser i USD, `swedencentral`, decembe
 
 ## Målinger: k3d mod Azure
 
-`scripts/azure-maal.sh k3d` og `scripts/azure-maal.sh azure` måler det samme på samme måde. k3d er målt 22. december 2026; Azure er ikke målt endnu.
+`scripts/azure-maal.sh k3d` og `scripts/azure-maal.sh azure` måler det samme på samme måde. Begge er målt 22. december 2026. Azure-klyngen lå i `belgiumcentral` på én `Standard_B2as_v2`-node og blev revet ned bagefter.
 
 | Måling | k3d | Azure |
 |---|--:|--:|
-| Noder, arkitektur, Kubernetes | 3, arm64, v1.36.4 | |
-| Image pull | importeres lokalt | |
-| Cold start, 0 til 2 klar (median af 3) | 3,1 s | |
-| Ny pod klar efter sletning (median / maks af 5) | 3,1 / 3,1 s | |
-| `/predict` i pod'en, p50 / p95 / p99 | 5,4 / 10,5 / 13,1 ms | |
-| `/predict` fra Mac'en, p50 / p95 / p99 | 8,0 / 10,5 / 17,8 ms | |
+| Noder, arkitektur, Kubernetes | 3, arm64, v1.36.4 | 1, amd64, v1.36.6 |
+| Image pull, server / ingest | importeres lokalt | 22,6 s (219 MB) / 1,3 s (16 MB) |
+| Cold start, 0 til 2 klar (median af 3) | 3,1 s | 8,2 s |
+| Ny pod klar efter sletning (median / maks af 5) | 3,1 / 3,1 s | 5,6 / 5,8 s |
+| `/predict` i pod'en, p50 / p95 / p99 | 5,4 / 10,5 / 13,1 ms | 37,0 / 53,0 / 62,3 ms |
+| `/predict` fra Mac'en, p50 / p95 / p99 | 8,0 / 10,5 / 17,8 ms | 132,2 / 207,4 / 219,3 ms |
+
+Tallene måler hele miljøet, ikke kun Azure mod k3d: processoren er en anden (lille, delt x86-node mod Mac), og målingen fra Mac'en går gennem en port-forward til Belgien. De er taget før Python-serverens tråde blev begrænset til 1.
 
 - Cold start og genstart bestemmes mest af, hvor tit probes køres (2 og 5 sekunder).
-- I Azure slår serveren op i Blob Storage ved hvert kald for at se, om model eller priser er ændret. Det forventes at kunne ses på latency.
+- I Azure slår serveren op i Blob Storage ved hvert kald for at se, om model eller priser er ændret. Det kan være en del af forklaringen på den højere latency, men det er ikke målt isoleret.
 - Kaldene fra Mac'en går gennem `kubectl port-forward` og måler i Azure også afstanden til regionen.
 
 ## Regler

@@ -33,7 +33,23 @@ To risici står tilbage: fillåsen virker ikke mellem pods, og omdøbning er ikk
 ## Målinger i Azure
 
 <!-- AZURE-RESULTATER -->
-**Afventer:** Azure-målingen var ikke færdig, da guiden blev skrevet. Resultaterne fra `scripts/azure-maal.sh azure` indsættes her. k3d-tallene til sammenligning står i [`drift.md`](../drift.md#målinger-k3d-mod-azure): cold start 3,1 s, `/predict` i pod'en p50 5,4 ms.
+Målt 22. december 2026 på én `Standard_B2as_v2`-node i `belgiumcentral`, sammenlignet med k3d på Mac ([hele tabellen](../drift.md#målinger-k3d-mod-azure)):
+
+| | k3d | Azure |
+|---|--:|--:|
+| Cold start, 0 til 2 pods klar | 3,1 s | 8,2 s |
+| Ny pod efter sletning | 3,1 s | 5,6 s |
+| `/predict` i pod'en, p50 | 5,4 ms | 37,0 ms |
+| Image pull af serveren | lokalt | 22,6 s (219 MB) |
+
+Træning, forudsigelse, evaluering og server virkede mod Blob Storage. Alt blev revet ned samme aften.
+
+**Vejen dertil** (god at kunne fortælle):
+- `swedencentral` afviste klyngen (`AKSCapacityHeavyUsage`), og `polandcentral` havde ingen ledige maskiner (`AllocationFailed`).
+- I `belgiumcentral` blev klyngen oprettet, men Terraforms Azure-provider meldte fejl og glemte den. Nedrivningen hang, fordi ressourcegruppen ikke var tom. Løsningen var `terraform import`.
+- Netværksreglen, der tillader datahentningen "internet på port 443", ramte i Azure også Kubernetes' API, fordi Cilium ikke lader IP-regler dække den. En deny-regel lukkede hullet ([`cilium-apiserver.yaml`](../../deploy/azure/cilium-apiserver.yaml)).
+
+Vil du prøve igen, så vælg region og størrelse med `TF_VAR_location` og `TF_VAR_node_vm_size`. Terraform-state ligger i `.git/spotpris-terraform/`.
 
 ## Læs disse først
 

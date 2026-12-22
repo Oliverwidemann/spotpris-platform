@@ -22,13 +22,17 @@ Den første regel var "skift kun, hvis den nye model ikke har højere fejl". To 
 Med blobfuse's standardindstilling fejlede `ingest` ved omdøbningen. Næste indstilling virkede, men andre pods så aldrig ændringen. Kun `--block-cache -o direct_io` klarede begge ([detaljer](../sikkerhed.md#data-på-blob-storage)). Det blev opdaget mod en emulator, før der blev brugt penge.
 **Lære:** "monteret som en mappe" betyder ikke, at den opfører sig som en. Test omdøbning, synlighed mellem klienter og låse.
 
-## 6. AKS-kapacitet i swedencentral
-Under Azure-opsætningen var der problemer med at få kapacitet til AKS i `swedencentral`. Forløbet er ikke dokumenteret i repoet endnu, så det gengives ikke nærmere her. Region og nodestørrelse er variabler i [`variables.tf`](../../infra/azure/variables.tf).
-**Lære:** at en størrelse er tilladt for abonnementet, garanterer ikke, at skyen har den ledig. Hav en plan B.
+## 6. Azure havde ikke plads
+`swedencentral` afviste klyngen, og `polandcentral` kunne ikke levere maskinen. I `belgiumcentral` blev klyngen oprettet, men Terraform glemte den, så nedrivningen hang i over en halv time uden at blive opdaget. `terraform import` gav Terraform den tilbage.
+**Lære:** tilladt er ikke det samme som ledigt, og kontrollér altid i Azure selv, hvad der findes. Terraform-state kan være forkert.
+
+## 7. Netværksreglen virkede kun lokalt
+I k3d kunne datahentningen ikke nå Kubernetes' API. I AKS kunne den, fordi Cilium behandler API-serveren særskilt.
+**Lære:** kør sikkerhedstesten i hvert miljø, ikke kun lokalt.
 
 ## Mindre, men gode historier
 
 - **6e-14 ændrede resultatet.** Rust og pandas summerede forskelligt, og test-MAE blev 29,83 i stedet for 29,64 ([eksperimenter](../eksperimenter.md)). Lære: træmodeller er følsomme; gør data bit-ens.
 - **En "optimering" i Rust gjorde det værre.** `spawn_blocking` gav under det halve gennemløb ([benchmark](../benchmark.md)). Lære: mål.
-- **Python mistede halvdelen af gennemløbet med 16 klienter**, fordi 40 tråde sloges om én CPU. Én arbejdstråd løste det i benchmarken, men er ikke sat ind i den rigtige server.
+- **Python mistede halvdelen af gennemløbet med 16 klienter**, fordi 40 tråde sloges om én CPU. Serveren bruger nu én arbejdstråd (`SPOTPRIS_THREADS`), og gennemløbet ved 16 klienter gik fra 88 til 207 kald/s.
 - **Sårbarheder i base-image.** Scanningen fandt to HIGH i `ingest`-imaget; skift til Debian trixie fjernede dem (`17d3435`).
