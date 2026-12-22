@@ -1,0 +1,21 @@
+# Status
+
+Krav fra den oprindelige halvårsplan og hvor beviset findes.
+
+| Krav | Fase | Status | Bevis |
+|---|---|---|---|
+| k3d-klynge med egen service, dræbt og genstartet | - | Færdig | `hello/` |
+| Multi-node, nodedød og CrashLoopBackOff-forsøg | 3 | Mangler | |
+| Rust-ingestion til Parquet, backfill, idempotent | 2 | Mangler | |
+| Baseline og bedre model med tidsopdelt split | 1 | Mangler | |
+| DK1 mod DK2 som feature | 1 | Mangler | |
+| Model gemt som artefakt | 1 | Mangler | |
+| Python-server med egne metrics i k3d | 3 | Mangler | |
+| Daglig drift og overvågning af MAE | 4 | Mangler | |
+| Rust-server og benchmark | 5 | Mangler | |
+| Backtesting med walk-forward og look-ahead bias | 6 | Mangler | |
+| Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Mangler | |
+| Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
+| Terraform, Blob Storage, AKS og managed identity | 7 | Mangler | |
+| k3d mod Azure dokumenteret | 7 | Mangler | |
+| README og forklarende guide | 8 | Mangler | |
