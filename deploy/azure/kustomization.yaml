@@ -1,0 +1,22 @@
+# Azure: /data ligger i Blob Storage. scripts/azure-up.sh sætter image-navne, lagerkonto og
+# identiteter ind; værdierne i __STORE_BOGSTAVER__ står derfor ikke i git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - storage.yaml
+  - networkpolicy.yaml
+patches:
+  # Serveren må kun læse og bruger derfor læse-identiteten.
+  - target: {kind: Deployment, name: spotpris}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: spotpris
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: data
+                persistentVolumeClaim: {claimName: spotpris-data-read}

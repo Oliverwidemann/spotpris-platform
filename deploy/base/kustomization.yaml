@@ -4,6 +4,8 @@ kind: Kustomization
 namespace: spotpris
 resources:
   - namespace.yaml
+  - serviceaccounts.yaml
+  - networkpolicy.yaml
   - serving.yaml
   - cronjobs.yaml
   - monitoring

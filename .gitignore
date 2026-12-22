@@ -57,3 +57,6 @@ crash.*.log
 .idea/
 .DS_Store
 *.log
+
+# Midlertidige filer fra scripts/azure-up.sh
+infra/azure/*.tmp.yaml

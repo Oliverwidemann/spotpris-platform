@@ -1,0 +1,94 @@
+# To volumes mod samme blob-container, med hver sin identitet. Blob CSI-driveren henter et
+# token for pod'ens ServiceAccount (workload identity), så der er ingen nøgler nogen steder.
+#
+# mountOptions er valgt efter forsøg, se docs/sikkerhed.md:
+#   --block-cache   med standarden (file cache) fejler ingest ved omdøbningen (EIO)
+#   -o direct_io    intet caches, så en pod ser straks, hvad en anden har skrevet
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: spotpris-data
+spec:
+  capacity: {storage: 5Gi}
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: spotpris-blob
+  claimRef: {namespace: spotpris, name: spotpris-data}
+  mountOptions:
+    - -o allow_other
+    - -o uid=10001
+    - -o gid=10001
+    - -o direct_io
+    - --block-cache
+    - --block-cache-block-size=4
+    - --block-cache-pool-size=64
+    - --block-cache-prefetch=11
+    - --cancel-list-on-mount-seconds=0
+    - --log-level=LOG_WARNING
+  csi:
+    driver: blob.csi.azure.com
+    volumeHandle: spotpris#__STORAGE_ACCOUNT__#data#write
+    volumeAttributes:
+      resourcegroup: spotpris
+      storageaccount: __STORAGE_ACCOUNT__
+      containerName: data
+      protocol: fuse2
+      clientID: __WRITER_CLIENT_ID__
+      mountWithWorkloadIdentityToken: "true"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: spotpris-data-read
+spec:
+  capacity: {storage: 5Gi}
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: spotpris-blob
+  claimRef: {namespace: spotpris, name: spotpris-data-read}
+  mountOptions:
+    - -o ro
+    - -o allow_other
+    - -o uid=10001
+    - -o gid=10001
+    - -o direct_io
+    - --block-cache
+    - --block-cache-block-size=4
+    - --block-cache-pool-size=64
+    - --block-cache-prefetch=11
+    - --cancel-list-on-mount-seconds=0
+    - --log-level=LOG_WARNING
+  csi:
+    driver: blob.csi.azure.com
+    volumeHandle: spotpris#__STORAGE_ACCOUNT__#data#read
+    volumeAttributes:
+      resourcegroup: spotpris
+      storageaccount: __STORAGE_ACCOUNT__
+      containerName: data
+      protocol: fuse2
+      clientID: __READER_CLIENT_ID__
+      mountWithWorkloadIdentityToken: "true"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spotpris-data
+  namespace: spotpris
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: spotpris-blob
+  volumeName: spotpris-data
+  resources:
+    requests: {storage: 5Gi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spotpris-data-read
+  namespace: spotpris
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: spotpris-blob
+  volumeName: spotpris-data-read
+  resources:
+    requests: {storage: 5Gi}

@@ -14,8 +14,8 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | Daglig drift og overvågning af MAE | 4 | Færdig | CronJobs, Prometheus og Grafana i `deploy/base/`, `docs/drift.md` |
 | Rust-server og benchmark | 5 | Mangler | |
 | Backtesting med walk-forward og look-ahead bias | 6 | Mangler | |
-| Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Mangler | |
+| Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Færdig | `docs/trusselmodel.md`, `docs/sikkerhed.md`, `make sikkerhed-test` |
 | Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
-| Terraform, Blob Storage, AKS og managed identity | 7 | Mangler | |
-| k3d mod Azure dokumenteret | 7 | Mangler | |
+| Terraform, Blob Storage, AKS og managed identity | 7 | Skrevet og planlagt, ikke kørt | `infra/azure/`, `deploy/azure/`, `scripts/azure-up.sh` |
+| k3d mod Azure dokumenteret | 7 | Mangler Azure-målingen | `scripts/azure-maal.sh`, `docs/drift.md` |
 | README og forklarende guide | 8 | Mangler | |
