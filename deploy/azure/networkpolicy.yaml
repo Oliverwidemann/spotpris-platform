@@ -1,0 +1,16 @@
+# I AKS ligger API-serveren uden for klyngen, og Cilium kender den som en særlig "entity".
+# En ipBlock i en almindelig NetworkPolicy rammer den ikke pålideligt.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api-server
+  namespace: spotpris
+spec:
+  endpointSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [prometheus, kube-state-metrics]}
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}

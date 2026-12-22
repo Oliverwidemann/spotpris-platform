@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spotpris
+  labels: {app: spotpris}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: spotpris}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: spotpris}
+    spec:
+      serviceAccountName: spotpris-serving
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # De to replicas lægges på hver sin node. En død node tæller ikke med (Honor),
+      # så erstatningen kan starte på en af de raske.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels: {app: spotpris}
+          matchLabelKeys: [pod-template-hash]
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - {key: node-role.kubernetes.io/control-plane, operator: DoesNotExist}
+      # Standard er 300 sekunder, før pods flyttes fra en død node. Serveren er
+      # tilstandsløs, så den kan flyttes efter 10.
+      tolerations:
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 10}
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 10}
+      containers:
+        - name: serving
+          image: spotpris-serving:dev
+          imagePullPolicy: IfNotPresent
+          args: ["serve"]
+          ports:
+            - {name: http, containerPort: 8000}
+          # Startup giver op til 60 sekunder til Python-import og indlæsning.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          # Liveness spørger kun, om processen svarer. Manglende data må ikke give genstarter.
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # Readiness: ingen trafik, før model og priser er indlæst.
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Giver Service'en tid til at fjerne pod'en, før den lukker.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: data, mountPath: /data, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: spotpris-data}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spotpris
+  labels: {app: spotpris}
+spec:
+  selector: {app: spotpris}
+  ports:
+    - {name: http, port: 80, targetPort: http}

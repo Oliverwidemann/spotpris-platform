@@ -18,6 +18,68 @@ docker run -v "$PWD/data:/data" spotpris-serving predict
 
 Containeren kører som UID 10001. Jobs skal kunne skrive i `/data`; serveren kan nøjes med at læse.
 
+## Kubernetes (k3d)
+
+```sh
+make demo                  # klynge, images, deploy, bootstrap og morgendagens forudsigelse
+make run-job JOB=ingest    # kør et job nu: ingest, predict, evaluate-day eller retrain
+make grafana-password      # Grafana på http://127.0.0.1:13000, bruger admin
+make down                  # fjern klyngen; data bliver i data/cluster (DATA_CLUSTER=... for en anden mappe)
+```
+
+Fælles manifester ligger i `deploy/base/`, det lokale (klynge, lager, porte) i `deploy/k3d/`. Forsøg med pod- og nodedød står i [`forsoeg.md`](forsoeg.md).
+
+| CronJob (dansk tid) | Hvornår | Hvorfor |
+|---|---|---|
+| `ingest` | 10.15, 13.15, 14.15, 15.15, 17.15 | Lige inden forudsigelsen, og flere forsøg på morgendagens priser |
+| `predict` | 10.30 | Før kl. 12 |
+| `evaluate-day` | 15.45 | Efter at priserne er hentet |
+| `retrain` | den 1. kl. 16.00 | Månedlig |
+
+Alle har `concurrencyPolicy: Forbid`. Det gælder kun inden for samme CronJob, så `make bootstrap` og `make run-job` sætter desuden CronJobs på pause og venter på kørende jobs, før de starter.
+
+Alarmer (`ForaeldedePriser`, `IngenPrisdata`, `ModelDaarligereEndBaseline`, `JobFejlet`) ses i Prometheus og på dashboardet. Der er ingen Alertmanager, så der sendes ingen besked.
+
+## Azure (AKS)
+
+```sh
+cp infra/azure/terraform.tfvars.example infra/azure/terraform.tfvars   # udfyld budget_email
+az login
+scripts/azure-up.sh          # stopper, hvis abonnementet ikke er Azure for Students med spending limit
+scripts/azure-maal.sh azure  # målinger, kør inden for en time efter opstart
+scripts/azure-down.sh        # river ned og kontrollerer, at ingen resource groups er tilbage
+```
+
+Begge scripts kan køres igen. `azure-up.sh` bruger sin egen kubeconfig (`infra/azure/kubeconfig`), så din egen ikke ændres. Terraform-state ligger kun lokalt i `infra/azure/`. **Slet den ikke, mens ressourcerne findes.**
+
+Forventet pris, mens klyngen kører (listepriser i USD, `swedencentral`, december 2026):
+
+| Del | USD/time |
+|---|--:|
+| Node `Standard_B2ps_v2` (2 vCPU, 8 GB, ARM) | 0,069 |
+| Load balancer og offentlig IP (udgående trafik) | 0,030 |
+| Nodens disk, 64 GB | 0,015 |
+| Container Registry Basic | 0,007 |
+| Blob Storage, Prometheus' disk, AKS Free | under 0,002 |
+| **I alt** | **cirka 0,12** (knap 3 USD i døgnet) |
+
+## Målinger: k3d mod Azure
+
+`scripts/azure-maal.sh k3d` og `scripts/azure-maal.sh azure` måler det samme på samme måde. k3d er målt 22. december 2026; Azure er ikke målt endnu.
+
+| Måling | k3d | Azure |
+|---|--:|--:|
+| Noder, arkitektur, Kubernetes | 3, arm64, v1.36.4 | |
+| Image pull | importeres lokalt | |
+| Cold start, 0 til 2 klar (median af 3) | 3,1 s | |
+| Ny pod klar efter sletning (median / maks af 5) | 3,1 / 3,1 s | |
+| `/predict` i pod'en, p50 / p95 / p99 | 5,4 / 10,5 / 13,1 ms | |
+| `/predict` fra Mac'en, p50 / p95 / p99 | 8,0 / 10,5 / 17,8 ms | |
+
+- Cold start og genstart bestemmes mest af, hvor tit probes køres (2 og 5 sekunder).
+- I Azure slår serveren op i Blob Storage ved hvert kald for at se, om model eller priser er ændret. Det forventes at kunne ses på latency.
+- Kaldene fra Mac'en går gennem `kubectl port-forward` og måler i Azure også afstanden til regionen.
+
 ## Regler
 
 **Forudsigelser**

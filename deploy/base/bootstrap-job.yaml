@@ -1,0 +1,90 @@
+# Første opsætning: hent historikken, træn, afspil de seneste uger og forudsig i morgen.
+# Står uden for kustomization.yaml: et Job kan ikke ændres, så `make bootstrap` opretter et nyt
+# med et unikt navn hver gang. Kubernetes rydder de gamle op efter et døgn.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: bootstrap-
+  namespace: spotpris
+  labels: {app: spotpris-job}
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 3
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      # Kun backfill-containeren bruger nettet, men en NetworkPolicy gælder hele pod'en.
+      labels: {app: spotpris-job, spotpris/internet: https}
+    spec:
+      serviceAccountName: spotpris-job
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # initContainers kører én ad gangen i rækkefølge.
+      initContainers:
+        - name: backfill
+          image: spotpris-ingest:dev
+          imagePullPolicy: IfNotPresent
+          args: ["--area", "DK1"]
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+        - name: train-and-replay
+          image: spotpris-serving:dev
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-eu", "-c"]
+          args:
+            - |
+              if [ -f /data/.bootstrap-done ]; then
+                echo "allerede gjort"
+                exit 0
+              fi
+              if [ ! -f /data/models/current.json ]; then
+                python -m spotpris_model.train --train-end "$(date -d "$REPLAY_FROM -1 day" +%F)"
+              fi
+              spotpris replay --from "$REPLAY_FROM"
+              touch /data/.bootstrap-done
+          env:
+            # Modellen trænes til dagen før og har derfor ikke set nogen af de afspillede dage.
+            - {name: REPLAY_FROM, value: "2026-11-18"}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: predict
+          image: spotpris-serving:dev
+          imagePullPolicy: IfNotPresent
+          args: ["predict"]
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: spotpris-data}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}

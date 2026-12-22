@@ -1,0 +1,11 @@
+# Alt, der er ens i k3d og i skyen. Lager og adgang udefra hører til i miljøets overlay.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: spotpris
+resources:
+  - namespace.yaml
+  - serviceaccounts.yaml
+  - networkpolicy.yaml
+  - serving.yaml
+  - cronjobs.yaml
+  - monitoring
