@@ -56,7 +56,7 @@ Priser gemmes som Parquet-filer, ikke i en database i klyngen.
 - [x] k3d og en test-service til pod-genstarter (`hello/`)
 - [x] Første dataudforskning (`explore/`)
 - [x] Model udviklet og testet uden for repoet
-- [ ] Fase 1–7 nedenfor
+- [x] Fase 1–7 nedenfor
 
 ## Faser
 
@@ -82,18 +82,11 @@ Hver fase er en pull request. Fase 1 og 2 er uafhængige af hinanden.
 7. **Backtesting (Rust).** Walk-forward-validering uden look-ahead bias.
    *Færdig når* modellen er vurderet på flere perioder end den ene testperiode.
 
-## Arbejdsform
-
-- **Claude Opus** planlægger og reviewer. **Claude Sonnet** skriver koden.
-- Claude merger selv pull requests, når CI er grøn.
-- Oliver skriver ikke koden, men får en guide i `docs/guide/`, så projektet kan forstås og forklares.
-- Azure må ikke koste penge: kun studiekredit med udgiftsspærre, og alt slettes efter brug.
-
-Løbende status står i `STATUS.md`, begrundelser i `BESLUTNINGER.md` og formater i `docs/kontrakter.md`.
-
 ## Regler for repoet
 
 - Ét repo. Mapper adskiller komponenter, og `deploy/k3d/` og `deploy/azure/` adskiller miljøer.
 - `main` er altid testet. Arbejde sker på branches via pull requests.
 - Data, modelartefakter og hemmeligheder committes aldrig.
 - Azure får en budget alert, før den første ressource oprettes. AKS-klynger rives ned efter brug.
+
+Begrundelser for valg står i `BESLUTNINGER.md` og formater i `docs/kontrakter.md`.

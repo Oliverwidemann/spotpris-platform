@@ -6,7 +6,6 @@
 | 2026-12-22 | Gradient boosting fra det tidligere ML-projekt | Målt bedre end Ridge og "samme pris som i går" |
 | 2026-12-22 | Modellen eksporteres til egen JSON i stedet for ONNX | Træerne er enkle at evaluere, float64 bevares, og Rust slipper for en stor runtime |
 | 2026-12-22 | Delt mappe som lager, ingen database | Tidsserien er lille, og Parquet læses direkte af både Python og Rust |
-| 2026-12-22 | Claude skriver al kode, ejeren får en guide | Ejerens valg. Rust-kernen skulle oprindeligt skrives i hånden |
 | 2026-12-22 | Ingen Raspberry Pi | Den var et sideprojekt i den oprindelige plan |
 | 2026-12-22 | ARM-node (`Standard_B2ps_v2`) i `swedencentral` | Tilladt for abonnementet, billigere end x86, og images bygges uden emulering på en Mac |
 | 2026-12-22 | Blob Storage til hele `/data`, ikke Azure Files eller disk | Planens krav. Afprøvet mod blobfuse2; en disk havde givet rigtig POSIX, men kun én node |
