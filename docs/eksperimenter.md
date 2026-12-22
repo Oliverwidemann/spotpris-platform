@@ -1,5 +1,24 @@
 # Eksperimenter
 
+## Hvor præcist er test-MAE 29,64? (22. december 2026)
+
+**Spørgsmål:** E3's CSV-filer gav 29,64, men filen fra `spotpris-ingest` gav 29,83 på de samme timer. Hvorfor?
+
+**Årsag:** 2.336 timegennemsnit efter 1. oktober 2025 afveg med højst 6e-14. Rust og pandas lægger tallene sammen på hver sin måde. Så lille en forskel flytter enkelte splits i træerne.
+
+**Rettelse:** Begge afrunder nu gennemsnittet til 8 decimaler. Kvartererne har højst 6, så intet går tabt. En ny backfill og E3-importen er derefter bit-ens i alle 69.072 fælles timer.
+
+| Data (træning til 31/12-2025, test 1/1 – 17/11 2026) | MAE model |
+|---|--:|
+| E3-CSV, før og efter afrunding | 29,64 |
+| Ingest-fil uden afrunding | 29,83 |
+| Ingest-fil med afrunding | 29,64 |
+| E3-CSV plus tilfældig støj på 1e-9 (12 frø) | 29,43 – 29,86 |
+
+**Hvad det betyder:** 29,64 er ét udfald for præcis disse data. Forskelle på et par tiendedele mellem to træninger kan ikke tolkes som bedre eller dårligere.
+
+En prisfil hentet før rettelsen bliver først afrundet, når perioden hentes igen: `spotpris-ingest --from 2025-10-01`.
+
 ## DK2's pris fra D-1 som ekstra feature (22. december 2026)
 
 **Spørgsmål:** Bliver DK1-modellen bedre, hvis den også kender DK2's pris samme time dagen før?

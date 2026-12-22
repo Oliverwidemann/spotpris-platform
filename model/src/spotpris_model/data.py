@@ -10,6 +10,8 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+# Kvartererne har højst 6 decimaler, så et gennemsnit af fire har højst 8.
+PRICE_DECIMALS = 8
 SCHEMA = pa.schema([("hour_utc", pa.timestamp("us", tz="UTC")), ("price_eur", pa.float64())])
 
 
@@ -63,6 +65,8 @@ def hourly_from_records(elspot: pd.DataFrame, dayahead: pd.DataFrame) -> pd.Seri
     old = elspot.set_index(pd.to_datetime(elspot["HourUTC"], utc=True))["SpotPriceEUR"]
     quarter = pd.to_datetime(dayahead["TimeUTC"], utc=True)
     new = dayahead["DayAheadPriceEUR"].groupby(quarter.dt.floor("h")).mean()
+    # Samme afrunding som i rust/ingest, så de to veje giver bit-ens priser.
+    new = new.round(PRICE_DECIMALS)
     prices = pd.concat([old, new]).sort_index()
     prices.index.name = "hour_utc"
     return prices.rename("price_eur")

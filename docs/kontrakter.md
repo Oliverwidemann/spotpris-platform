@@ -9,7 +9,9 @@ Alle komponenter deler data gennem én mappe, `$DATA_DIR` (standard `./data`). F
 | `hour_utc` | timestamp (mikrosekunder, UTC) | Timens start |
 | `price_eur` | float64 | EUR/MWh. Gennemsnit af kvartererne fra 1. oktober 2025 |
 
-Sorteret stigende, ingen dubletter. Historikken starter 1. januar 2019 (dansk tid). `Elspotprices` bruges før 1. oktober 2025 (dansk tid), `DayAheadPrices` derefter.
+Sorteret stigende, ingen dubletter. Gennemsnit af kvarterer afrundes til 8 decimaler, både i `rust/ingest` og i Python-importen, så de giver bit-ens filer.
+
+`rust/ingest` holder en fillås (`prices/<område>.lock`) under hele læs, flet og skriv. Accepterede huller (`--allow-gap`, se [`drift.md`](drift.md)) står i `prices/<område>.gaps`. Historikken starter 1. januar 2019 (dansk tid). `Elspotprices` bruges før 1. oktober 2025 (dansk tid), `DayAheadPrices` derefter.
 
 ## Features
 
@@ -42,7 +44,7 @@ Forudsigelsen er `baseline` plus bladværdien fra hvert træ. Gå til venstre, h
 
 ## Forudsigelser og evaluering
 
-- `$DATA_DIR/predictions/DK1/YYYY-MM-DD.json`: samme indhold som svaret fra `/predict`.
+- `$DATA_DIR/predictions/DK1/YYYY-MM-DD.json`: samme indhold som svaret fra `/predict`. Er den lavet bagefter for at indhente en manglende dag, har filen desuden `"backfilled": true`.
 - `$DATA_DIR/evaluations/DK1/YYYY-MM-DD.json`: `date, model_version, mae_model, mae_baseline, hours`.
 
 ## HTTP-API (ens for Python og Rust)
@@ -50,10 +52,12 @@ Forudsigelsen er `baseline` plus bladværdien fra hvert træ. Gå til venstre, h
 - `GET /predict?date=YYYY-MM-DD` (standard: i morgen i dansk tid)
 
 ```json
-{"area": "DK1", "date": "2026-12-23", "model_version": "...",
+{"area": "DK1", "date": "2026-12-23", "model_version": "...", "in_sample": false,
  "hours": [{"hour_utc": "2026-12-22T23:00:00Z", "hour_dk": 0,
             "price_eur": 55.1, "baseline_eur": 49.0}]}
 ```
+
+  `in_sample` er `true`, når datoen er til og med modellens `train_end`. Så har modellen set de rigtige priser, og tallene siger intet om, hvor god den er.
 
   `baseline_eur` er `null`, når `price_d1` er NaN. Fejl: 400 ved ugyldig dato, 404 når priser for dagen før mangler, 503 uden model. Fejlsvar er `{"error": "..."}`.
 - `GET /health`: 200, når processen kører.

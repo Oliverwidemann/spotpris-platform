@@ -11,6 +11,4 @@ arrow.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 parquet.workspace = true
-
-[dev-dependencies]
 tempfile.workspace = true

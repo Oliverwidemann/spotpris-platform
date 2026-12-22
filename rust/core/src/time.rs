@@ -1,6 +1,6 @@
 //! Dansk tid. Alt gemmes i UTC, men datoer (døgn) regnes i Europe/Copenhagen.
 
-use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Timelike, Utc};
 use chrono_tz::Europe::Copenhagen;
 
 /// UTC-tidspunktet, hvor en dansk dato begynder (kl. 00:00 dansk tid).
@@ -16,6 +16,11 @@ pub fn local_midnight_utc(date: NaiveDate) -> DateTime<Utc> {
 /// Den danske dato, som et UTC-tidspunkt falder på.
 pub fn local_date(time: DateTime<Utc>) -> NaiveDate {
     time.with_timezone(&Copenhagen).date_naive()
+}
+
+/// Klokketimen (0-23) i Danmark.
+pub fn local_hour(time: DateTime<Utc>) -> u32 {
+    time.with_timezone(&Copenhagen).hour()
 }
 
 #[cfg(test)]

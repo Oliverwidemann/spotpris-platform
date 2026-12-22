@@ -1,18 +1,22 @@
+import json
+import shutil
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from spotpris_model import train as train_module
 from spotpris_model.data import write_prices
-from spotpris_model.features import local_hours
-from spotpris_model.train import train
+from spotpris_model.features import build_features, local_hours
+from spotpris_model.train import rows_between, train
 from spotpris_serving import cli
 from spotpris_serving.app import create_app
-from spotpris_serving.files import day_file, days_in, read_json
-from spotpris_serving.jobs import evaluate_days, predict
-from spotpris_serving.predict import load_model
-from spotpris_serving.retrain import retrain
+from spotpris_serving.files import day_file, days_in, read_json, write_json
+from spotpris_serving.jobs import backfill, evaluate_days, predict
+from spotpris_serving.predict import Model, load_model
+from spotpris_serving.retrain import acceptable, compare, retrain
 
 DAY = date(2025, 9, 15)
 
@@ -86,12 +90,78 @@ def test_retrain_compares_with_current_only_on_unseen_days(data_root):
     train(start=date(2025, 1, 1), end=date(2025, 8, 31), root=data_root)
     clean = retrain(data_root, as_of=date(2025, 10, 1))
     assert clean["compared_with"] == "current"
-    assert clean["promoted"] == (clean["mae_candidate"] <= clean["mae_current"])
+    assert clean["promoted"] == (clean["mae_candidate"] <= clean["mae_current"] * 1.03)
 
     # Nu har den gældende model set det meste af perioden.
     train(start=date(2025, 1, 1), end=date(2025, 9, 30), root=data_root)
     seen = retrain(data_root, as_of=date(2025, 10, 8))
     assert (seen["compared_with"], seen["mae_current"]) == ("baseline", None)
+
+
+@pytest.mark.parametrize(("worse_by", "promoted"), [(0.98, True), (1.02, True), (1.04, False)])
+def test_retrain_switches_unless_clearly_worse(prices, worse_by, promoted):
+    """En gældende model med en MAE, der er præcis kandidatens divideret med `worse_by`."""
+    frame = build_features(prices)
+    as_of = date(2025, 10, 1)
+    candidate = compare(frame, None, as_of)["mae_candidate"]
+    actual = rows_between(frame, date(2025, 9, 3), date(2025, 9, 30))["price"].to_numpy()
+    estimator = SimpleNamespace(predict=lambda x: actual + candidate / worse_by)
+    current = Model(estimator, {"train_end": "2025-08-31"})
+
+    result = compare(frame, current, as_of)
+
+    assert result["mae_candidate"] / result["mae_current"] == pytest.approx(worse_by)
+    assert result["promoted"] is promoted
+
+
+@pytest.mark.parametrize(
+    ("candidate", "reference", "expected"),
+    [(49.39, 49.91, True), (49.91, 49.39, True), (102.9, 100.0, True), (103.1, 100.0, False)],
+)
+def test_margin(candidate, reference, expected):
+    assert acceptable(candidate, reference) is expected
+
+
+def test_train_stops_yesterday_by_default(data_root, monkeypatch):
+    # Filen går til maj 2026, men "i dag" er 1/10-2025.
+    monkeypatch.setattr(train_module, "yesterday", lambda: date(2025, 9, 30))
+    train(start=date(2025, 1, 1), root=data_root)
+    assert load_model(data_root).train_end == date(2025, 9, 30)
+
+
+def test_predict_without_date_backfills_missing_days(trained_root, monkeypatch, capsys):
+    monkeypatch.setenv("DATA_DIR", str(trained_root))
+    monkeypatch.setattr(cli, "tomorrow", lambda: DAY)
+    predict(trained_root, DAY - timedelta(days=4))
+
+    cli.main(["predict"])
+
+    filled = [DAY - timedelta(days=n) for n in (3, 2, 1)]
+    assert json.loads(capsys.readouterr().out)["backfilled"] == [d.isoformat() for d in filled]
+    for day in filled:
+        content = read_json(day_file(trained_root, "predictions", day))
+        assert (content["backfilled"], content["in_sample"]) == (True, False)
+    assert "backfilled" not in read_json(day_file(trained_root, "predictions", DAY))
+
+
+def test_backfill_is_limited_to_14_unseen_days(trained_root):
+    # Ingen tidligere forudsigelse: intet at indhente fra.
+    assert backfill(trained_root, DAY) == []
+    write_json(day_file(trained_root, "predictions", date(2025, 8, 1)), {})
+    assert backfill(trained_root, DAY) == [DAY - timedelta(days=n) for n in range(14, 0, -1)]
+
+    # Modellen er trænet til 31/8, så kun dagene derefter indhentes.
+    shutil.rmtree(trained_root / "predictions")
+    write_json(day_file(trained_root, "predictions", date(2025, 8, 25)), {})
+    assert backfill(trained_root, date(2025, 9, 3)) == [date(2025, 9, 1), date(2025, 9, 2)]
+
+
+def test_backfill_skips_days_behind_a_gap(trained_root, prices):
+    gap = local_hours(DAY - timedelta(days=3))[5]
+    write_prices(prices.drop(gap), "DK1", trained_root)
+    predict(trained_root, DAY - timedelta(days=4))
+
+    assert backfill(trained_root, DAY) == [DAY - timedelta(days=n) for n in (3, 1)]
 
 
 def test_retrain_keeps_current_when_candidate_is_worse(data_root, prices):

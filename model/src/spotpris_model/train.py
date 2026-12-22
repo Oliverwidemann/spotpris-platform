@@ -2,8 +2,9 @@
 
 import argparse
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import joblib
 import numpy as np
@@ -12,7 +13,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 from spotpris_model.data import atomic_write, data_dir, read_prices
 from spotpris_model.export import to_json
-from spotpris_model.features import FEATURES, build_features, feature_matrix
+from spotpris_model.features import FEATURES, TZ, build_features, feature_matrix
 
 TRAIN_START = date(2019, 11, 1)
 # Fundet med RandomizedSearchCV i E3 (2 folds på hver et år).
@@ -26,6 +27,11 @@ PARAMS = {
     "early_stopping": False,  # tilfældig intern validering passer ikke til en tidsserie
     "random_state": 42,
 }
+
+
+def yesterday() -> date:
+    """I går i Danmark. Senere priser kan ligge i filen, men dem har modellen ikke "set"."""
+    return datetime.now(ZoneInfo(TZ)).date() - timedelta(days=1)
 
 
 def rows_between(frame: pd.DataFrame, start: date, end: date) -> pd.DataFrame:
@@ -65,10 +71,13 @@ def train(
     prices: pd.Series | None = None,
     extra_metrics: dict | None = None,
 ) -> Path:
-    """Træn og gem som ny, gældende version. `prices` bruges, når data skal afskæres."""
+    """Træn og gem som ny, gældende version. `end` er som standard i går.
+
+    `prices` bruges, når data skal afskæres.
+    """
     root = root or data_dir()
     frame = build_features(read_prices("DK1", root) if prices is None else prices)
-    model, rows = fit(frame, start, end or frame["date_dk"].max())
+    model, rows = fit(frame, start, end or yesterday())
     error = model.predict(feature_matrix(rows)) - rows["price"].to_numpy()
 
     now = datetime.now(UTC)
@@ -101,7 +110,7 @@ def train(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="spotpris_model.train")
     parser.add_argument("--train-start", type=date.fromisoformat, default=TRAIN_START)
-    parser.add_argument("--train-end", type=date.fromisoformat, help="standard: sidste dato")
+    parser.add_argument("--train-end", type=date.fromisoformat, help="standard: i går (dansk tid)")
     args = parser.parse_args(argv)
     target = train(args.train_start, args.train_end)
     print((target / "meta.json").read_text())

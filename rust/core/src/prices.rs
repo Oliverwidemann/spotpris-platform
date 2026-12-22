@@ -1,6 +1,7 @@
 //! Prisfilerne `$DATA_DIR/prices/{DK1,DK2}.parquet`.
 
-use std::fs::{self, File};
+use std::fs::{self, File, Permissions};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -85,30 +86,38 @@ pub fn read_prices(path: &Path) -> Result<Vec<Price>> {
     Ok(prices)
 }
 
-/// Skriver en prisfil atomisk: først til en midlertidig fil i samme mappe, så omdøbes den.
+/// Skriver en fil atomisk: først til en midlertidig fil i samme mappe, så omdøbes den.
 /// En læser ser derfor enten den gamle eller den nye fil, aldrig en halv.
-pub fn write_prices(path: &Path, prices: &[Price]) -> Result<()> {
-    check_sorted(prices)?;
+pub fn atomic_write(path: &Path, write: impl FnOnce(&File) -> Result<()>) -> Result<()> {
     let dir = path.parent().context("stien har ingen mappe")?;
     fs::create_dir_all(dir).with_context(|| format!("kan ikke oprette {}", dir.display()))?;
     let name = path.file_name().context("stien har intet filnavn")?;
-    let temp = dir.join(format!(
-        ".{}.{}.tmp",
-        name.to_string_lossy(),
-        std::process::id()
-    ));
+    // Tilfældigt navn: PID er 1 i alle containere og kan derfor ikke skelne to skrivere.
+    // Den midlertidige fil slettes selv, hvis noget fejler før `persist`.
+    let temp = tempfile::Builder::new()
+        .prefix(&format!(".{}.", name.to_string_lossy()))
+        .suffix(".tmp")
+        .tempfile_in(dir)
+        .with_context(|| format!("kan ikke oprette en midlertidig fil i {}", dir.display()))?;
 
-    let result = write_file(&temp, prices).and_then(|()| {
-        fs::rename(&temp, path).with_context(|| format!("kan ikke skrive {}", path.display()))
-    });
-    if result.is_err() {
-        // Oprydning efter bedste evne; den oprindelige fejl er den vigtige.
-        let _ = fs::remove_file(&temp);
-    }
-    result
+    write(temp.as_file())?;
+    // Den midlertidige fil oprettes med 0600, men andre containere skal kunne læse.
+    temp.as_file()
+        .set_permissions(Permissions::from_mode(0o644))?;
+    // Sørg for at data er på disken, før filen får sit rigtige navn.
+    temp.as_file().sync_all()?;
+    temp.persist(path)
+        .with_context(|| format!("kan ikke skrive {}", path.display()))?;
+    Ok(())
 }
 
-fn write_file(path: &Path, prices: &[Price]) -> Result<()> {
+/// Skriver en prisfil atomisk.
+pub fn write_prices(path: &Path, prices: &[Price]) -> Result<()> {
+    check_sorted(prices)?;
+    atomic_write(path, |file| write_file(file, prices))
+}
+
+fn write_file(file: &File, prices: &[Price]) -> Result<()> {
     let hours: Vec<i64> = prices
         .iter()
         .map(|p| p.hour_utc.timestamp_micros())
@@ -122,15 +131,12 @@ fn write_file(path: &Path, prices: &[Price]) -> Result<()> {
         ],
     )?;
 
-    let file =
-        File::create(path).with_context(|| format!("kan ikke oprette {}", path.display()))?;
     let properties = WriterProperties::builder()
         .set_compression(Compression::SNAPPY)
         .build();
     let mut writer = ArrowWriter::try_new(file, schema(), Some(properties))?;
     writer.write(&batch)?;
-    // Sørg for at data er på disken, før filen får sit rigtige navn.
-    writer.into_inner()?.sync_all()?;
+    writer.close()?;
     Ok(())
 }
 
@@ -156,6 +162,28 @@ mod tests {
         assert_eq!(read_prices(&path).unwrap(), prices);
         // Ingen midlertidige filer tilbage.
         assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn concurrent_writers_in_one_process_do_not_share_a_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = price_path(dir.path(), "DK1");
+        let prices: Vec<Price> = (0..2000).map(|n| price(n * 3600, 1.5)).collect();
+
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..10 {
+                        write_prices(&path, &prices).unwrap();
+                        assert_eq!(read_prices(&path).unwrap(), prices);
+                    }
+                });
+            }
+        });
+
+        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o644);
     }
 
     #[test]

@@ -1,22 +1,29 @@
 """Daglige jobs: forudsig en dato og evaluér mod de rigtige priser."""
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from spotpris_model.data import read_prices
-from spotpris_model.features import local_hours
+from spotpris_model.features import MissingPricesError, local_hours
 from spotpris_serving.files import day_file, days_in, read_json, write_json
 from spotpris_serving.predict import AREA, Model, load_model, predict_day
 
 log = logging.getLogger(__name__)
 
+MAX_BACKFILL_DAYS = 14
+
 
 def save_prediction(
-    root: Path, model: Model, prices: pd.Series, day: date, force: bool = False
+    root: Path,
+    model: Model,
+    prices: pd.Series,
+    day: date,
+    force: bool = False,
+    backfilled: bool = False,
 ) -> Path | None:
     """Gem forudsigelsen for `day`. None betyder, at den fandtes i forvejen."""
     path = day_file(root, "predictions", day)
@@ -25,7 +32,10 @@ def save_prediction(
     # En model, der har set dagens priser, ville pynte på den målte fejl.
     if model.train_end >= day:
         raise ValueError(f"modellen har trænet til {model.train_end} og kan ikke forudsige {day}")
-    write_json(path, predict_day(model, prices, day))
+    content = predict_day(model, prices, day)
+    if backfilled:
+        content["backfilled"] = True  # lavet bagefter, ikke før auktionen
+    write_json(path, content)
     day_file(root, "evaluations", day).unlink(missing_ok=True)  # hørte til den gamle
     return path
 
@@ -35,6 +45,31 @@ def predict(root: Path, day: date, force: bool = False) -> Path | None:
     if day_file(root, "predictions", day).exists() and not force:
         return None
     return save_prediction(root, load_model(root), read_prices(AREA, root), day, force)
+
+
+def backfill(root: Path, target: date) -> list[date]:
+    """Indhent dagene mellem den seneste gemte forudsigelse og `target`, højst 14.
+
+    Dage, modellen har trænet på, springes over; deres fejl ville se for god ud.
+    """
+    saved = [d for d in days_in(root, "predictions") if d < target]
+    if not saved:
+        return []
+    first = max(saved[-1] + timedelta(days=1), target - timedelta(days=MAX_BACKFILL_DAYS))
+    days = [first + timedelta(days=i) for i in range((target - first).days)]
+    if not days:
+        return []
+    model, prices = load_model(root), read_prices(AREA, root)
+    written = []
+    for day in (d for d in days if d > model.train_end):
+        try:
+            save_prediction(root, model, prices, day, backfilled=True)
+        except MissingPricesError as error:
+            # Et permanent hul i priserne må ikke stoppe de følgende dage.
+            log.warning("%s indhentes ikke: %s", day, error)
+            continue
+        written.append(day)
+    return written
 
 
 def score(prediction: dict, prices: pd.Series) -> dict | None:

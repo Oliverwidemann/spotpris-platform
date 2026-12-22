@@ -1,4 +1,4 @@
-"""Gentræning, hvor en ny model kun tages i brug, hvis den ikke er dårligere."""
+"""Gentræning, hvor en ny model tages i brug, medmindre den er tydeligt dårligere."""
 
 from datetime import date, timedelta
 from pathlib import Path
@@ -13,11 +13,18 @@ from spotpris_model.train import TRAIN_START, fit, rows_between, train
 from spotpris_serving.predict import AREA, Model, load_model, today
 
 HOLDOUT_DAYS = 28
+# Så meget højere MAE end referencen må kandidaten have, før den afvises. Mindre forskelle
+# er støj, så reglen er et sikkerhedstjek og ikke et bevis for, at den nye er bedre.
+MARGIN = 0.03
 
 
 def known_before(prices: pd.Series, day: date) -> pd.Series:
     """Priserne før `day` i dansk tid. Alt, hvad en kørsel den dag må se."""
     return prices[prices.index < local_hours(day)[0]]
+
+
+def acceptable(mae_candidate: float, mae_reference: float) -> bool:
+    return mae_candidate <= mae_reference * (1 + MARGIN)
 
 
 def compare(frame: pd.DataFrame, current: Model | None, as_of: date) -> dict:
@@ -40,6 +47,7 @@ def compare(frame: pd.DataFrame, current: Model | None, as_of: date) -> dict:
         "mae_baseline": mae(rows["price_d1"].to_numpy()),
         "mae_current": None,
         "compared_with": "none",
+        "margin": MARGIN,
     }
     if current is None:
         return result | {"promoted": True}
@@ -51,7 +59,7 @@ def compare(frame: pd.DataFrame, current: Model | None, as_of: date) -> dict:
         # Den nuværende har set perioden, så et direkte opgør ville være snyd.
         result["compared_with"] = "baseline"
         limit = result["mae_baseline"]
-    return result | {"promoted": result["mae_candidate"] <= limit}
+    return result | {"promoted": acceptable(result["mae_candidate"], limit)}
 
 
 def retrain(root: Path, as_of: date | None = None, prices: pd.Series | None = None) -> dict:
@@ -68,6 +76,11 @@ def retrain(root: Path, as_of: date | None = None, prices: pd.Series | None = No
     result["version"] = None
     if result["promoted"]:
         # Den udgivne model får også de 28 dage med; sammenligningen gemmes i meta.json.
-        target = train(root=root, prices=prices, extra_metrics={"holdout": dict(result)})
+        target = train(
+            end=as_of - timedelta(days=1),
+            root=root,
+            prices=prices,
+            extra_metrics={"holdout": dict(result)},
+        )
         result["version"] = target.name
     return result
