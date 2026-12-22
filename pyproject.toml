@@ -3,19 +3,20 @@ name = "spotpris-platform"
 version = "0.1.0"
 requires-python = "==3.12.*"
 # Roden afhænger af medlemmerne, så `uv run` virker i en frisk klon.
-dependencies = ["spotpris-model"]
+dependencies = ["spotpris-model", "spotpris-serving"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = ["httpx2>=2", "pytest>=8", "ruff>=0.8"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["model"]
+members = ["model", "serving/python"]
 
 [tool.uv.sources]
 spotpris-model = { workspace = true }
+spotpris-serving = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -26,7 +27,7 @@ extend-exclude = ["explore"]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["spotpris_model"]
+known-first-party = ["spotpris_model", "spotpris_serving"]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
