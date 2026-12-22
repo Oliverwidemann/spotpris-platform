@@ -1,11 +1,14 @@
 """HTTP-API'et fra kontrakten."""
 
 import logging
+import os
 import re
 import time
+from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
+import anyio.to_thread
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -18,6 +21,10 @@ from spotpris_serving.predict import predict_day, tomorrow
 from spotpris_serving.store import Store
 
 ROUTES = ("/predict", "/health", "/ready", "/metrics")
+# `/predict` holder GIL'en det meste af tiden, så FastAPI's 40 tråde gav kun kamp om den ene
+# CPU, og allerede to tråde kostede gennemløb (se docs/benchmark.md). `/health` er async og
+# svarer, selv om tråden er optaget.
+DEFAULT_THREADS = 1
 
 log = logging.getLogger(__name__)
 
@@ -36,10 +43,32 @@ def parse_date(text: str) -> date:
     return day
 
 
+def thread_count() -> int:
+    """Størrelsen på trådpuljen, fra SPOTPRIS_THREADS."""
+    threads = int(os.environ.get("SPOTPRIS_THREADS", DEFAULT_THREADS))
+    if threads < 1:
+        raise ValueError("SPOTPRIS_THREADS skal være mindst 1")
+    return threads
+
+
 def create_app(root: Path | None = None) -> FastAPI:
     store = Store(root or data_dir())
     metrics = Metrics(store)
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+    threads = thread_count()  # en forkert værdi skal stoppe serveren ved start
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Grænsen hører til event-loopet og kan først sættes, når det kører.
+        anyio.to_thread.current_default_thread_limiter().total_tokens = threads
+        yield
+
+    app = FastAPI(
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        redirect_slashes=False,
+        lifespan=lifespan,
+    )
 
     @app.middleware("http")
     async def measure(request: Request, call_next):

@@ -2,6 +2,7 @@ import json
 import re
 from datetime import date, timedelta
 
+import anyio.to_thread
 import pytest
 from fastapi.testclient import TestClient
 
@@ -172,3 +173,25 @@ def test_unexpected_error_is_500_and_counted(client, monkeypatch):
     response = client.get("/predict?date=2025-09-15")
     assert (response.status_code, response.json()) == (500, {"error": "intern fejl"})
     assert 'route="/predict",status="500"' in client.get("/metrics").text
+
+
+@pytest.mark.parametrize(("value", "expected"), [(None, 1), ("5", 5)])
+def test_thread_pool_is_limited(trained_root, monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("SPOTPRIS_THREADS", raising=False)
+    else:
+        monkeypatch.setenv("SPOTPRIS_THREADS", value)
+    app = create_app(trained_root)
+
+    @app.get("/limit")
+    async def limit():
+        return anyio.to_thread.current_default_thread_limiter().total_tokens
+
+    with TestClient(app) as client:  # `with` kører lifespan
+        assert client.get("/limit").json() == expected
+
+
+def test_thread_pool_rejects_zero(trained_root, monkeypatch):
+    monkeypatch.setenv("SPOTPRIS_THREADS", "0")
+    with pytest.raises(ValueError):
+        create_app(trained_root)

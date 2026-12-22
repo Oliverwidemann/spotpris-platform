@@ -17,6 +17,7 @@ spec:
     spec:
       backoffLimit: 3
       activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
       template:
         metadata:
           labels: {app: spotpris-job, spotpris/internet: https}
@@ -69,6 +70,7 @@ spec:
     spec:
       backoffLimit: 3
       activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 86400
       template:
         metadata:
           labels: {app: spotpris-job}
@@ -121,6 +123,7 @@ spec:
     spec:
       backoffLimit: 3
       activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 86400
       template:
         metadata:
           labels: {app: spotpris-job}
@@ -173,6 +176,7 @@ spec:
     spec:
       backoffLimit: 3
       activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
       template:
         metadata:
           labels: {app: spotpris-job}

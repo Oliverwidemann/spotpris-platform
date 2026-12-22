@@ -1,6 +1,7 @@
 //! `spotpris-server`: HTTP-API'et fra `docs/kontrakter.md`. Python-serveren er facit.
 
 mod app;
+mod mae;
 mod metrics;
 mod predict;
 mod store;
@@ -18,6 +19,9 @@ use tokio::signal::unix::{SignalKind, signal};
 /// Så længe får igangværende kald til at blive færdige, når serveren stoppes.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
+/// Så længe ventes der på den første indlæsning, før der lyttes.
+const FIRST_LOAD_WAIT: Duration = Duration::from_secs(5);
+
 #[derive(Parser)]
 struct Args {
     /// Mappen med priser, modeller og evalueringer.
@@ -32,6 +36,8 @@ struct Args {
 async fn main() -> Result<()> {
     let args = Args::parse();
     let state = Arc::new(app::State::new(&args.data_dir)?);
+    // Før der lyttes, så det første kald har data. Startup-proben giver 60 sekunder.
+    state.watch_files(FIRST_LOAD_WAIT)?;
     let listener = TcpListener::bind(args.listen)
         .await
         .with_context(|| format!("kan ikke lytte på {}", args.listen))?;

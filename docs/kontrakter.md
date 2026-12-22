@@ -63,7 +63,7 @@ Forudsigelsen er `baseline` plus bladværdien fra hvert træ. Gå til venstre, h
 - `GET /health`: 200, når processen kører.
 - `GET /ready`: 200, når model og priser er indlæst, ellers 503.
 - `GET /metrics`: Prometheus. `http_requests_total{route,status}`, `http_request_duration_seconds{route}`, `model_mae_eur{window="7d"|"30d"}`, `baseline_mae_eur{window}`, `latest_price_timestamp_seconds`.
-- Port 8000. Serveren genindlæser model og priser, når filerne ændrer sig.
+- Port 8000. Serveren genindlæser model og priser, når filerne ændrer sig. Python ser efter ved hvert kald; Rust gør det på en baggrundstråd hvert 5. sekund (evalueringer hvert 30.), så et lager, der hænger, ikke får kald til at hænge.
 
 ### Præciseringer (Python-serveren er facit)
 
