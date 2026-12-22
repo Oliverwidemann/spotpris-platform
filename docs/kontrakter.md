@@ -60,3 +60,11 @@ Forudsigelsen er `baseline` plus bladværdien fra hvert træ. Gå til venstre, h
 - `GET /ready`: 200, når model og priser er indlæst, ellers 503.
 - `GET /metrics`: Prometheus. `http_requests_total{route,status}`, `http_request_duration_seconds{route}`, `model_mae_eur{window="7d"|"30d"}`, `baseline_mae_eur{window}`, `latest_price_timestamp_seconds`.
 - Port 8000. Serveren genindlæser model og priser, når filerne ændrer sig.
+
+### Præciseringer (Python-serveren er facit)
+
+- `route` er `/predict`, `/health`, `/ready`, `/metrics` eller `other`. Ukendt sti giver 404 med `{"error": "Not Found"}`.
+- `date` skal være præcis `YYYY-MM-DD` med år 1900–2200, ellers 400.
+- 503 uden model. 404 uden prisfil eller uden priser for dagen før.
+- MAE-vinduerne regnes fra den seneste evalueringsdato, vægtes efter timer og tæller kun timer med baseline. Uden evalueringer udelades serierne.
+- Histogram-buckets: 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5.
