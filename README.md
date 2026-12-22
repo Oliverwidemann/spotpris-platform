@@ -9,26 +9,26 @@ not to ship a product.
 
 ## What it does
 
-Electricity prices in Denmark change every hour. The price is set a day in
-advance and published by Energinet, the national grid operator, through a
-free public API.
+Danish electricity prices are set a day in advance in the day-ahead auction and
+published by Energinet, the national grid operator, through a free public API.
+Prices were hourly until 30 September 2025 and have been quarter-hourly since.
 
-The system:
+The system is designed to:
 
-1. Collects hourly spot prices for DK1 and DK2 and stores them
-2. Trains a model on historical prices to predict the price one hour ahead
-3. Serves that prediction over HTTP
-4. Monitors itself — latency, throughput, and whether predictions are
-   drifting away from reality
+1. Collect DK1 spot prices and store them as hourly averages
+2. Train a model to predict tomorrow's 24 hourly prices, using only what is
+   known before the auction closes at 12:00
+3. Serve that prediction over HTTP
+4. Monitor itself — latency, throughput, and whether the model still beats
+   the naive forecast "same price as yesterday"
 
 ## Where it runs
 
-The same system is deployed to three places:
+The same system is meant to run in two places:
 
 | Environment | Purpose |
 |---|---|
 | k3d on a laptop | Development. Fast to create, fast to throw away |
-| k3s on a Raspberry Pi 5 | Always on. Real operation over time |
 | Azure (AKS) | Created and destroyed on demand with Terraform |
 
 Running it in more than one place is deliberate. The interesting question is
@@ -47,9 +47,10 @@ same model. The point is to measure the difference rather than assume it.
 
 ## Status
 
-September 2026 — just started. Setting up the cluster.
+December 2026 — a test service (`hello/`) and the first data exploration
+(`explore/`) are in place. Next up: the model and the ingestion.
 
-See `PLAN.md` for the full six-month plan.
+See [`PLAN.md`](PLAN.md) for the full plan (in Danish).
 
 ## Notes
 
