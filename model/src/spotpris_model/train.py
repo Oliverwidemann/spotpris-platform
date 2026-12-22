@@ -50,14 +50,25 @@ def current_model_dir(root: Path) -> Path:
     return root / "models" / pointer["version"]
 
 
-def train(start: date = TRAIN_START, end: date | None = None, root: Path | None = None) -> Path:
-    root = root or data_dir()
-    frame = build_features(read_prices("DK1", root))
-    rows = rows_between(frame, start, end or frame["date_dk"].max())
+def fit(frame: pd.DataFrame, start: date, end: date) -> tuple:
+    """Træn på perioden i en feature-tabel. Returnerer modellen og de brugte rækker."""
+    rows = rows_between(frame, start, end)
     if rows.empty:
         raise ValueError("ingen træningsdata i perioden")
+    return new_model().fit(feature_matrix(rows), rows["price"].to_numpy()), rows
 
-    model = new_model().fit(feature_matrix(rows), rows["price"].to_numpy())
+
+def train(
+    start: date = TRAIN_START,
+    end: date | None = None,
+    root: Path | None = None,
+    prices: pd.Series | None = None,
+    extra_metrics: dict | None = None,
+) -> Path:
+    """Træn og gem som ny, gældende version. `prices` bruges, når data skal afskæres."""
+    root = root or data_dir()
+    frame = build_features(read_prices("DK1", root) if prices is None else prices)
+    model, rows = fit(frame, start, end or frame["date_dk"].max())
     error = model.predict(feature_matrix(rows)) - rows["price"].to_numpy()
 
     now = datetime.now(UTC)
@@ -76,6 +87,7 @@ def train(start: date = TRAIN_START, end: date | None = None, root: Path | None 
             "train_rows": len(rows),
             "train_mae": float(np.abs(error).mean()),
             "train_rmse": float(np.sqrt((error**2).mean())),
+            **(extra_metrics or {}),
         },
     }
     atomic_write(target / "model.joblib", lambda tmp: joblib.dump(model, tmp))
