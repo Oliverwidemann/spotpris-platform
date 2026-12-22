@@ -1,0 +1,7 @@
+.git
+.claude
+**/target
+**/data
+**/.venv
+**/.env
+**/.env.*
