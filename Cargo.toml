@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["rust/core", "rust/ingest"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1.0"
+arrow = { version = "60.2", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+chrono-tz = "0.10"
+clap = { version = "4.6", features = ["derive", "env"] }
+parquet = { version = "60.2", default-features = false, features = ["arrow", "snap"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3.27"
+ureq = "3.3"
