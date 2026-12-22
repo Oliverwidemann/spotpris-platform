@@ -1,0 +1,209 @@
+# Morgendagens priser kommer omkring kl. 13, nogle gange senere: derfor flere forsøg hen over
+# eftermiddagen. 10.15 er lige inden forudsigelsen. En kørsel uden nye priser ændrer intet.
+# Fristen er lang, fordi API'ets rate limit kan give ventetider på flere minutter.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingest
+  labels: {app: spotpris-job}
+spec:
+  schedule: "15 10,13,14,15,17 * * *"
+  timeZone: Europe/Copenhagen
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels: {app: spotpris-job}
+        spec:
+          serviceAccountName: spotpris
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: ingest
+              image: spotpris-ingest:dev
+              imagePullPolicy: IfNotPresent
+              args: ["--area", "DK1"]
+              resources:
+                requests: {cpu: 50m, memory: 32Mi}
+                limits: {cpu: "1", memory: 256Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - {name: data, mountPath: /data}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: spotpris-data}
+            - name: tmp
+              emptyDir: {sizeLimit: 256Mi}
+---
+# Efter hentningen og før kl. 12, hvor day-ahead-auktionen lukker.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: predict
+  labels: {app: spotpris-job}
+spec:
+  schedule: "30 10 * * *"
+  timeZone: Europe/Copenhagen
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 5400
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: {app: spotpris-job}
+        spec:
+          serviceAccountName: spotpris
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: predict
+              image: spotpris-serving:dev
+              imagePullPolicy: IfNotPresent
+              args: ["predict"]
+              resources:
+                requests: {cpu: 50m, memory: 192Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - {name: data, mountPath: /data}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: spotpris-data}
+            - name: tmp
+              emptyDir: {sizeLimit: 256Mi}
+---
+# Efter eftermiddagens hentning. Tager alle forudsigelser, der mangler en evaluering.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: evaluate-day
+  labels: {app: spotpris-job}
+spec:
+  schedule: "45 15 * * *"
+  timeZone: Europe/Copenhagen
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: {app: spotpris-job}
+        spec:
+          serviceAccountName: spotpris
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: evaluate-day
+              image: spotpris-serving:dev
+              imagePullPolicy: IfNotPresent
+              args: ["evaluate-day"]
+              resources:
+                requests: {cpu: 50m, memory: 192Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - {name: data, mountPath: /data}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: spotpris-data}
+            - name: tmp
+              emptyDir: {sizeLimit: 256Mi}
+---
+# Den 1. i måneden. Ny model tages kun i brug efter reglen i docs/drift.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: retrain
+  labels: {app: spotpris-job}
+spec:
+  schedule: "0 16 1 * *"
+  timeZone: Europe/Copenhagen
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 86400
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels: {app: spotpris-job}
+        spec:
+          serviceAccountName: spotpris
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: retrain
+              image: spotpris-serving:dev
+              imagePullPolicy: IfNotPresent
+              args: ["retrain"]
+              resources:
+                requests: {cpu: 50m, memory: 384Mi}
+                limits: {cpu: "2", memory: 1Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - {name: data, mountPath: /data}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: spotpris-data}
+            - name: tmp
+              emptyDir: {sizeLimit: 256Mi}

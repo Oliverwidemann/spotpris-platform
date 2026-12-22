@@ -1,0 +1,31 @@
+# Der er ingen Alertmanager: alarmer ses i Prometheus (/alerts) og øverst i Grafana.
+groups:
+  - name: spotpris
+    rules:
+      # Day-ahead-priser ligger normalt forud i tiden. Er den nyeste pris over en time
+      # gammel, har hentningen fejlet i mindst et døgn.
+      - alert: ForaeldedePriser
+        expr: time() - max(latest_price_timestamp_seconds) > 3600
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Den nyeste pris er {{ $value | humanizeDuration }} gammel"
+      - alert: IngenPrisdata
+        expr: absent(latest_price_timestamp_seconds)
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Ingen server melder om priser"
+      # 30 dage, fordi enkelte uger naturligt svinger begge veje.
+      - alert: ModelDaarligereEndBaseline
+        expr: max(model_mae_eur{window="30d"}) > max(baseline_mae_eur{window="30d"})
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "30 dages MAE er højere for modellen end for 'samme pris som i går'"
+      - alert: JobFejlet
+        expr: max by (job_name) (kube_job_status_failed{namespace="spotpris"}) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Jobbet {{ $labels.job_name }} har fejlede forsøg"

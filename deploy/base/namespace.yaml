@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: spotpris
+  labels:
+    # Klyngen afviser pods, der kører som root eller beder om ekstra rettigheder.
+    pod-security.kubernetes.io/enforce: restricted

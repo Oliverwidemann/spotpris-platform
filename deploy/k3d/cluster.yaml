@@ -1,0 +1,28 @@
+# Lokal klynge. ${SPOTPRIS_DATA_DIR} sættes af Makefile'en og skal være en absolut sti.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: spotpris
+servers: 1
+agents: 2
+image: rancher/k3s:v1.36.4-k3s1
+kubeAPI:
+  hostIP: 127.0.0.1
+# Samme værtsmappe i alle noder, så en pod kan flyttes og stadig se sine data.
+volumes:
+  - volume: ${SPOTPRIS_DATA_DIR}:/data
+    nodeFilters: [server:*, agent:*]
+# NodePorts, kun bundet til localhost. De går gennem server-noden, så de virker,
+# selvom en agent stoppes.
+ports:
+  - port: 127.0.0.1:18000:30080
+    nodeFilters: [server:0:direct]
+  - port: 127.0.0.1:13000:30030
+    nodeFilters: [server:0:direct]
+  - port: 127.0.0.1:19090:30090
+    nodeFilters: [server:0:direct]
+options:
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
