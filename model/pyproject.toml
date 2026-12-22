@@ -1,0 +1,18 @@
+[project]
+name = "spotpris-model"
+version = "0.1.0"
+description = "Features, træning og eksport af DK1-prismodellen"
+requires-python = "==3.12.*"
+# De tre øverste er låst til de versioner, resultaterne blev målt med.
+dependencies = [
+    "scikit-learn==1.9.0",
+    "numpy==2.0.2",
+    "pandas==3.0.5",
+    "joblib>=1.4",
+    "pyarrow>=17",
+    "python-dateutil>=2.9",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"

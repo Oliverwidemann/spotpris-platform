@@ -1,0 +1,10 @@
+# Kun det, imaget bygges af. Data og .venv må aldrig med i byggekonteksten.
+**
+!pyproject.toml
+!uv.lock
+!model/pyproject.toml
+!model/src
+!serving/python/pyproject.toml
+!serving/python/src
+**/__pycache__
+**/*.py[cod]

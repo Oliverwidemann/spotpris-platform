@@ -7,9 +7,9 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | k3d-klynge med egen service, dræbt og genstartet | - | Færdig | `hello/` |
 | Multi-node, nodedød og CrashLoopBackOff-forsøg | 3 | Mangler | |
 | Rust-ingestion til Parquet, backfill, idempotent | 2 | Mangler | |
-| Baseline og bedre model med tidsopdelt split | 1 | Mangler | |
-| DK1 mod DK2 som feature | 1 | Mangler | |
-| Model gemt som artefakt | 1 | Mangler | |
+| Baseline og bedre model med tidsopdelt split | 1 | Færdig | Test-MAE 29,64 mod 33,65, `model/` |
+| DK1 mod DK2 som feature | 1 | Færdig | `docs/eksperimenter.md` |
+| Model gemt som artefakt | 1 | Færdig | `model/src/spotpris_model/train.py` |
 | Python-server med egne metrics i k3d | 3 | Mangler | |
 | Daglig drift og overvågning af MAE | 4 | Mangler | |
 | Rust-server og benchmark | 5 | Mangler | |
