@@ -9,7 +9,7 @@ from spotpris_model.data import read_prices
 from spotpris_model.evaluate import evaluate
 from spotpris_model.export import predict_json, to_json
 from spotpris_model.features import FEATURES, build_features, feature_matrix
-from spotpris_model.train import PARAMS, new_model, train
+from spotpris_model.train import PARAMS, current_model_dir, new_model, train
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "model"
 
@@ -48,10 +48,10 @@ def test_fixed_hyperparameters():
 def test_train_writes_version_and_current(data_root):
     first = train(start=date(2025, 2, 1), end=date(2025, 12, 31), root=data_root)
     second = train(start=date(2025, 2, 1), end=date(2025, 12, 31), root=data_root)
-    current = data_root / "models" / "current"
+    current = current_model_dir(data_root)
 
     assert first != second and first.is_dir()
-    assert current.resolve() == second.resolve()
+    assert current == second
     meta = json.loads((current / "meta.json").read_text())
     assert meta["version"] == second.name
     assert meta["features"] == FEATURES

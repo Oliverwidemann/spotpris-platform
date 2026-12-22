@@ -10,7 +10,7 @@ import numpy as np
 
 from spotpris_model.data import data_dir, read_prices
 from spotpris_model.features import build_features, feature_matrix
-from spotpris_model.train import rows_between
+from spotpris_model.train import current_model_dir, rows_between
 
 
 def errors(prediction: np.ndarray, actual: np.ndarray) -> tuple[float, float]:
@@ -20,7 +20,7 @@ def errors(prediction: np.ndarray, actual: np.ndarray) -> tuple[float, float]:
 
 def evaluate(start: date, end: date, root: Path | None = None) -> dict:
     root = root or data_dir()
-    current = (root / "models" / "current").resolve()  # alle filer fra samme version
+    current = current_model_dir(root)
     model = joblib.load(current / "model.joblib")
     meta = json.loads((current / "meta.json").read_text())
     rows = rows_between(build_features(read_prices("DK1", root)), start, end)

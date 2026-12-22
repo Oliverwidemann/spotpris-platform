@@ -2,8 +2,6 @@
 
 import argparse
 import json
-import os
-import shutil
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -41,13 +39,15 @@ def new_model() -> HistGradientBoostingRegressor:
 
 
 def set_current(models: Path, version: str) -> None:
-    """Peg current/ på versionen. Et symlink kan udskiftes atomisk, det kan en mappe ikke."""
-    current = models / "current"
-    link = models / f".current-{version}"
-    link.symlink_to(version, target_is_directory=True)
-    if current.is_dir() and not current.is_symlink():
-        shutil.rmtree(current)
-    os.replace(link, current)
+    """Pegefil frem for symlink: den virker også på Azure Blob Storage."""
+    pointer = json.dumps({"version": version})
+    atomic_write(models / "current.json", lambda tmp: tmp.write_text(pointer))
+
+
+def current_model_dir(root: Path) -> Path:
+    """Mappen med den model, der er i brug. Læs alle filer herfra."""
+    pointer = json.loads((root / "models" / "current.json").read_text())
+    return root / "models" / pointer["version"]
 
 
 def train(start: date = TRAIN_START, end: date | None = None, root: Path | None = None) -> Path:
