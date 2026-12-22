@@ -9,7 +9,7 @@ DATA_CLUSTER ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-c
 API_URL   := http://127.0.0.1:18000
 
 .PHONY: demo cluster images deploy secrets bootstrap run-job show test down grafana-password \
-	sikkerhed-test scan
+	sikkerhed-test scan backtest
 # concurrencyPolicy gælder kun inden for ét CronJob. Jobs startet i hånden pauser derfor
 # CronJobs og venter på dem, der kører, så to aldrig skriver i /data samtidig.
 PAUSED := sh deploy/k3d/paused.sh k3d-$(CLUSTER) $(NS)
@@ -97,6 +97,14 @@ scan:
 	@for image in spotpris-ingest:dev spotpris-serving:dev; do \
 		trivy image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed $$image; \
 	done
+
+# Walk-forward-backtest af historikken, se docs/backtest.md. Tager over en halv time.
+# DATA_DIR læses kun; der trænes i target/backtest-scratch.
+DATA_DIR ?= data
+backtest:
+	uv sync --locked --all-packages
+	cargo run --release --locked -p spotpris-backtest -- --data-dir "$(DATA_DIR)" \
+		--scratch target/backtest-scratch --python "$(CURDIR)/.venv/bin/python" --leak
 
 # Data i $(DATA_CLUSTER) bliver liggende, så næste `make demo` er hurtig.
 down:

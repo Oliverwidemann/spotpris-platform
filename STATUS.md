@@ -13,7 +13,7 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | Python-server med egne metrics i k3d | 3 | Færdig | `deploy/base/serving.yaml`, `make demo` |
 | Daglig drift og overvågning af MAE | 4 | Færdig | CronJobs, Prometheus og Grafana i `deploy/base/`, `docs/drift.md` |
 | Rust-server og benchmark | 5 | Færdig | `rust/server`, `scripts/parity.py`, `docs/benchmark.md` |
-| Backtesting med walk-forward og look-ahead bias | 6 | Mangler | |
+| Backtesting med walk-forward og look-ahead bias | 6 | Færdig | `rust/backtest`, `docs/backtest.md`: 2021-2026, MAE 32,52 mod 34,98, taber i 2022 |
 | Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Færdig | `docs/trusselmodel.md`, `docs/sikkerhed.md`, `make sikkerhed-test` |
 | Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
 | Terraform, Blob Storage, AKS og managed identity | 7 | Skrevet og planlagt, ikke kørt | `infra/azure/`, `deploy/azure/`, `scripts/azure-up.sh` |

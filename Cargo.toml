@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["rust/core", "rust/ingest", "rust/server"]
+members = ["rust/core", "rust/ingest", "rust/server", "rust/backtest"]
 
 [workspace.package]
 edition = "2024"
