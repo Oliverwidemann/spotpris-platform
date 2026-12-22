@@ -1,0 +1,25 @@
+# hostPath er kun i orden her, fordi alle noder har samme værtsmappe mountet.
+# I en rigtig klynge skal volumet ligge på delt lager.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: spotpris-data
+spec:
+  capacity: {storage: 5Gi}
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  hostPath: {path: /data, type: Directory}
+  claimRef: {namespace: spotpris, name: spotpris-data}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spotpris-data
+  namespace: spotpris
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: manual
+  volumeName: spotpris-data
+  resources:
+    requests: {storage: 5Gi}

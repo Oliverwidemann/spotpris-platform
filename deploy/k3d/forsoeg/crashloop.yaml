@@ -1,0 +1,65 @@
+# Forsøg i docs/forsoeg.md. Fejl 1: stavefejl i kommandoen.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crash-kommando
+  namespace: spotpris
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: crash-kommando}
+  template:
+    metadata:
+      labels: {app: crash-kommando}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: serving
+          image: spotpris-serving:dev
+          imagePullPolicy: IfNotPresent
+          args: ["serv"]
+          resources:
+            requests: {cpu: 10m, memory: 256Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+---
+# Fejl 2: hukommelsesgrænsen er alt for lille til Python med scikit-learn.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crash-hukommelse
+  namespace: spotpris
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: crash-hukommelse}
+  template:
+    metadata:
+      labels: {app: crash-hukommelse}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: serving
+          image: spotpris-serving:dev
+          imagePullPolicy: IfNotPresent
+          args: ["serve"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: "1", memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
