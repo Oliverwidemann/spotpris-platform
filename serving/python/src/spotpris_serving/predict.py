@@ -71,5 +71,7 @@ def predict_day(model: Model, prices: pd.Series, day: date) -> dict:
         "area": AREA,
         "date": day.isoformat(),
         "model_version": model.version,
+        # Sandt, når modellen har trænet på datoen; så siger tallene intet om, hvor god den er.
+        "in_sample": day <= model.train_end,
         "hours": hours,
     }

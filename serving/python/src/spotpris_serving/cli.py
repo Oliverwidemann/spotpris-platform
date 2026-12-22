@@ -10,7 +10,7 @@ import uvicorn
 
 from spotpris_model.data import data_dir
 from spotpris_serving.app import create_app
-from spotpris_serving.jobs import evaluate_days, predict
+from spotpris_serving.jobs import backfill, evaluate_days, predict
 from spotpris_serving.predict import today, tomorrow
 from spotpris_serving.replay import replay
 from spotpris_serving.retrain import retrain
@@ -25,7 +25,9 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8000)
 
     one = commands.add_parser("predict", help="gem forudsigelsen for en dato")
-    one.add_argument("--date", type=date.fromisoformat, help="standard: i morgen")
+    one.add_argument(
+        "--date", type=date.fromisoformat, help="standard: i morgen, og indhent manglende dage"
+    )
     one.add_argument("--force", action="store_true", help="overskriv en eksisterende")
 
     evaluation = commands.add_parser("evaluate-day", help="mål fejlen mod de rigtige priser")
@@ -44,8 +46,13 @@ def run(args: argparse.Namespace) -> object:
     root = data_dir()
     if args.command == "predict":
         day = args.date or tomorrow()
+        filled = [] if args.date else backfill(root, day)
         path = predict(root, day, args.force)
-        return {"date": day.isoformat(), "written": path is not None}
+        return {
+            "date": day.isoformat(),
+            "written": path is not None,
+            "backfilled": [d.isoformat() for d in filled],
+        }
     if args.command == "evaluate-day":
         return evaluate_days(root, args.date)
     if args.command == "retrain":

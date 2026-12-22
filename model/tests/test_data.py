@@ -3,7 +3,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from spotpris_model.data import import_e3, prices_path, read_prices, write_prices
+from spotpris_model.data import (
+    hourly_from_records,
+    import_e3,
+    prices_path,
+    read_prices,
+    write_prices,
+)
 
 
 def test_parquet_follows_contract(data_root, prices):
@@ -35,3 +41,11 @@ def test_import_e3_averages_quarters(tmp_path):
     result = read_prices("DK1", tmp_path / "out")
     assert list(result) == [92.5, 25.0]
     assert result.index[1] == pd.Timestamp("2025-09-30T22:00Z")
+
+
+def test_averages_are_rounded_like_rust():
+    elspot = pd.DataFrame({"HourUTC": ["2025-09-30T21:00:00"], "SpotPriceEUR": [92.540001]})
+    values = [134.229996, 144.259995, 159.839996, 0.000001]
+    times = [f"2025-09-30T22:{m:02d}:00" for m in (0, 15, 30, 45)]
+    dayahead = pd.DataFrame({"TimeUTC": times, "DayAheadPriceEUR": values})
+    assert hourly_from_records(elspot, dayahead).iloc[1] == 109.582497

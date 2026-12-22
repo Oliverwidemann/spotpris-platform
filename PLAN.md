@@ -26,6 +26,8 @@ Udgangspunktet er en model fra et afsluttet ML-projekt: gradient boosting (`Hist
 | Ridge | 31,40 | +6,7 % |
 | Tunet gradient boosting | 29,64 | +11,9 % |
 
+Tallene er regnet på CSV-udtrækket fra E3. En fil fra `spotpris-ingest` giver det samme, efter at begge afrunder timegennemsnit til 8 decimaler. Tallet er følsomt: støj på 1e-9 i priserne giver 29,43–29,86, så forskelle på et par tiendedele betyder ikke noget. Se [`docs/eksperimenter.md`](docs/eksperimenter.md).
+
 Kendte svagheder: modellen kender ikke vejret, og prismønstret midt på dagen ændrer sig med solcelleudbygningen (concept drift). Derfor er overvågning og gentræning en del af projektet.
 
 ## Sprogfordeling

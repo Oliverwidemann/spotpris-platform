@@ -20,12 +20,21 @@ def client(trained_root):
 
 def test_predict_follows_contract(client, prices):
     body = client.get("/predict?date=2025-09-15").json()
-    assert list(body) == ["area", "date", "model_version", "hours"]
+    assert list(body) == ["area", "date", "model_version", "in_sample", "hours"]
     assert (body["area"], body["date"]) == ("DK1", "2025-09-15")
     first = body["hours"][0]
     assert list(first) == ["hour_utc", "hour_dk", "price_eur", "baseline_eur"]
     assert (first["hour_utc"], first["hour_dk"]) == ("2025-09-14T22:00:00Z", 0)
     assert first["baseline_eur"] == pytest.approx(prices["2025-09-13T22:00Z"])
+
+
+def test_in_sample_up_to_and_including_train_end(client):
+    def in_sample(day):
+        return client.get(f"/predict?date={day}").json()["in_sample"]
+
+    # Modellen i fixturen er trænet til og med 31/8.
+    assert in_sample("2025-08-31") is True
+    assert in_sample("2025-09-01") is False
 
 
 @pytest.mark.parametrize(

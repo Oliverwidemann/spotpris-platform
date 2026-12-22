@@ -5,7 +5,7 @@
 | Kommando | Gør |
 |---|---|
 | `spotpris serve` | HTTP-serveren på port 8000 (standard i imaget) |
-| `spotpris predict [--date D] [--force]` | Gemmer forudsigelsen for D, standard i morgen |
+| `spotpris predict [--date D] [--force]` | Gemmer forudsigelsen for D. Uden dato: i morgen, og manglende dage indhentes |
 | `spotpris evaluate-day [--date D]` | Uden dato: alle forudsigelser med kendte priser, som ikke er evalueret |
 | `spotpris retrain` | Træner på data til og med i går og skifter model efter reglen nedenfor |
 | `spotpris replay --from D [--to D]` | Afspiller historiske dage, standard til og med i går |
@@ -45,6 +45,7 @@ Alarmer (`ForaeldedePriser`, `IngenPrisdata`, `ModelDaarligereEndBaseline`, `Job
 **Forudsigelser**
 - En forudsigelse, der findes, overskrives ikke uden `--force`. Jobbet lykkes stadig, så det kan gentages.
 - Jobbet afviser en dato, som modellen har trænet på, også med `--force`.
+- Uden `--date` indhentes også dagene siden den seneste gemte forudsigelse: højst 14, og kun dage modellen ikke har trænet på. De markeres med `"backfilled": true`. De er lavet med priser fra før dagen, men efter auktionen, og tæller med i MAE.
 
 **Evaluering**
 - Kræver priser for alle døgnets timer.
@@ -52,12 +53,15 @@ Alarmer (`ForaeldedePriser`, `IngenPrisdata`, `ModelDaarligereEndBaseline`, `Job
 
 **Gentræning**
 1. Opskriften (samme features og hyperparametre) trænes **uden** de seneste 28 dage.
-2. Den nuværende model har heller ikke set dem (`train_end` ligger før perioden): skift, hvis opskriftens MAE ikke er højere end den nuværendes.
-3. Den nuværende model har set nogle af dagene: et direkte opgør ville favorisere den, så kravet er i stedet, at opskriften ikke er dårligere end "samme pris som i går".
-4. Findes der ingen model, tages den nye i brug.
-5. Ved skift trænes den udgivne model på alle data til og med i går, altså også de 28 dage. Tallene fra sammenligningen gemmes i `meta.json` under `metrics.holdout`.
+2. Der skiftes som standard. Kandidaten afvises kun, hvis dens MAE på de 28 dage er mere end 3 % højere end referencens.
+3. Referencen er den nuværende model, hvis den heller ikke har set dagene (`train_end` ligger før perioden).
+4. Har den set nogle af dagene, ville et direkte opgør favorisere den, så referencen er i stedet "samme pris som i går".
+5. Findes der ingen model, tages den nye i brug.
+6. Ved skift trænes den udgivne model på alle data til og med i går, altså også de 28 dage. Tallene fra sammenligningen gemmes i `meta.json` under `metrics.holdout`.
 
-Sammenligningen vurderer altså opskriften og ikke præcis den model, der udgives. Kører gentræningen månedligt, gælder punkt 2. Kører den oftere, gælder punkt 3, som er et svagere krav.
+**Reglen er et sikkerhedstjek og ikke et bevis for, at den nye model er bedre.** Den skal fange en model, der er gået i stykker, fx på grund af dårlige data. To modeller, der kun er trænet få dage forskelligt, ligger så tæt, at forskellen på 28 dage er støj: 49,39 mod 49,91 (cirka 1 %) kan ikke skelnes fra støj. Et krav om "ikke højere MAE" ville derfor afgøre skiftet nærmest tilfældigt.
+
+Sammenligningen vurderer opskriften og ikke præcis den model, der udgives. Kører gentræningen månedligt, gælder punkt 3. Kører den oftere, gælder punkt 4.
 
 **Målinger** (`/metrics`)
 - `model_mae_eur` og `baseline_mae_eur`: vægtet efter timer over de sidste 7 og 30 datoer, regnet fra den seneste evaluering. Uden evalueringer findes serierne ikke. Et stoppet evalueringsjob ses derfor ikke på MAE; hold øje med filernes alder og `latest_price_timestamp_seconds`.
@@ -65,11 +69,30 @@ Sammenligningen vurderer altså opskriften og ikke præcis den model, der udgive
 
 **Genindlæsning:** serveren ser ved hvert kald, om `models/current.json` eller prisfilen er ændret. Kan den nye udgave ikke læses, beholdes den forrige, og fejlen logges.
 
+## Huller i priserne
+
+`spotpris-ingest` skriver ikke en fil med huller. Mangler Energinet en time for altid, ville al hentning derfor stoppe. Udvejen:
+
+1. Fejlmeddelelsen nævner de manglende timer i UTC. Tjek på [Energi Data Service](https://www.energidataservice.dk/), at de faktisk mangler hos dem, og at det ikke bare er for tidligt.
+2. Kør hentningen én gang med timerne, gentaget efter behov:
+
+   ```sh
+   cargo run --release -p spotpris-ingest -- --allow-gap 2024-03-01T13:00:00Z --allow-gap 2024-03-01T14:00:00Z
+   ```
+
+3. Timerne huskes i `$DATA_DIR/prices/DK1.gaps`, så de næste kørsler ikke skal have flaget. Udfylder Energinet hullet senere, og hentes perioden igen (`--from`), forsvinder linjen.
+
+Et hul har følger længere fremme: dagen efter kan ikke forudsiges (`/predict` svarer 404), og selve dagen bliver aldrig evalueret. Mangler timen i går, afviser `retrain` at køre.
+
+Skal en ny mappe starte senere end 2019-01-01, kræves `--allow-partial-history`, fordi modellen ellers får for kort historik.
+
+Kommer morgendagens priser ikke, skriver hentningen en `ADVARSEL` efter kl. 14 dansk tid, men lykkes stadig.
+
 ## Replay på rigtige data
 
 Skal replayet laves om med `--force`, skal startmodellen først trænes igen med `--train-end`, ellers afvises det, fordi den gældende model har set dagene.
 
-Kørt 22. december 2026. Startmodellen er trænet til og med 17. november, og hver dag D er forudsagt kun med priser før D. Gentræning en måned efter start.
+Kørt 22. december 2026 på priser hentet med `spotpris-ingest` (afrundet til 8 decimaler). Startmodellen er trænet til og med 17. november, og hver dag D er forudsagt kun med priser før D. Gentræning en måned efter start.
 
 ```sh
 uv run python -m spotpris_model.train --train-end 2026-11-17
@@ -78,27 +101,27 @@ uv run spotpris replay --from 2026-11-18 --to 2026-12-21
 
 | Periode | Dage | Timer | MAE model | MAE baseline | Model mod baseline |
 |---|--:|--:|--:|--:|--:|
-| **18/11 – 21/12** | 34 | 816 | **47,88** | **54,90** | **+12,8 %** |
-| Startmodellen, 18/11 – 17/12 | 30 | 720 | 50,64 | 58,12 | +12,9 % |
-| Gentrænet model, 18/12 – 21/12 | 4 | 96 | 27,22 | 30,73 | +11,4 % |
+| **18/11 – 21/12** | 34 | 816 | **47,72** | **54,90** | **+13,1 %** |
+| Startmodellen, 18/11 – 17/12 | 30 | 720 | 50,47 | 58,12 | +13,2 % |
+| Gentrænet model, 18/12 – 21/12 | 4 | 96 | 27,15 | 30,73 | +11,7 % |
 
 MAE i EUR/MWh.
 
 | Uge | Dage | MAE model | MAE baseline |
 |---|--:|--:|--:|
-| 47 (fra 18/11) | 5 | **42,57** | 36,63 |
-| 48 | 7 | 38,11 | 43,45 |
-| 49 | 7 | 95,80 | 112,92 |
-| 50 | 7 | 37,40 | 48,15 |
-| 51 | 7 | 27,13 | 32,90 |
-| 52 (kun 21/12) | 1 | **26,03** | 21,43 |
+| 47 (fra 18/11) | 5 | **42,19** | 36,63 |
+| 48 | 7 | 38,01 | 43,45 |
+| 49 | 7 | 95,79 | 112,92 |
+| 50 | 7 | 37,19 | 48,15 |
+| 51 | 7 | 26,94 | 32,90 |
+| 52 (kun 21/12) | 1 | **26,22** | 21,43 |
 
 **Hvad tallene siger, og hvad de ikke siger**
-- Modellen slår baseline samlet set, men kun på 16 af de 34 dage. På de 16 dage vinder den i gennemsnit 25,2 EUR/MWh, og på de andre 18 taber den i gennemsnit 9,1. Gevinsten ligger altså i få, store sejre.
+- Modellen slår baseline samlet set, men kun på 17 af de 34 dage. På de 17 dage vinder den i gennemsnit 23,6 EUR/MWh, og på de andre 17 taber den i gennemsnit 9,3. Gevinsten ligger altså i få, store sejre.
 - Den taber i uge 47 (første uge) og på den ene dag i uge 52.
 - Fejlen er langt højere end testperiodens 29,64. Baseline er også højere (54,90 mod 33,65), så perioden var usædvanlig svær, især uge 49.
 - 34 dage fra én vinter er for lidt til at konkludere noget sikkert. Det er walk-forward-testen i fase 7, der skal afgøre det.
 
-Gentræningen 18/12 sammenlignede på 20/11 – 17/12, som ingen af modellerne havde set: opskriften 49,39, startmodellen 49,91, baseline 57,76. Den nye blev taget i brug, men forskellen er lille.
+Gentræningen 18/12 sammenlignede på 20/11 – 17/12, som ingen af modellerne havde set: opskriften 49,39, startmodellen 49,91, baseline 57,76. Den nye blev taget i brug. Forskellen på cirka 1 % er støj og viser ikke, at den er bedre.
 
 **Lækagekontrol:** replayet blev kørt igen, hvor alle priser fra 19/12 var sat til 9999. Forudsigelserne til og med 19/12 var uændrede, og de første ændringer kom 20/12. `serving/python/tests/test_replay.py` gør det samme på syntetiske data.
