@@ -30,17 +30,12 @@ IMAGES = {
     "rust": ("spotpris-server:bench", "rust/server/Dockerfile"),
     "python": ("spotpris-serving:bench", "serving/python/Dockerfile"),
 }
-# Det, der måles: navn, overskrift, image og ekstra argumenter til `docker run` før og efter imaget.
-SINGLE_THREAD = [
-    "--entrypoint",
-    "python",
-    "-v",
-    f"{ROOT / 'bench/python_en_traad.py'}:/bench.py:ro",
-]
+# Det, der måles: navn, overskrift, image og ekstra argumenter til `docker run`.
 SERVERS = {
-    "rust": ("Rust", "rust", [], []),
-    "python": ("Python", "python", [], []),
-    "python-1-traad": ("Python, 1 tråd", "python", SINGLE_THREAD, ["/bench.py"]),
+    "rust": ("Rust", "rust", []),
+    "python": ("Python", "python", []),
+    # FastAPI's egen standard, som serveren brugte før grænsen på trådpuljen.
+    "python-40-traade": ("Python, 40 tråde", "python", ["-e", "SPOTPRIS_THREADS=40"]),
 }
 # Belastningerne: (navn, sekunder, oha-argumenter)
 LOADS = [
@@ -65,7 +60,7 @@ def fill_volume(data_dir: Path) -> None:
     """Kopier data til et Docker-volume.
 
     En mappe delt direkte fra macOS går gennem virtiofs, hvor fx `stat` er meget dyrere end på
-    en rigtig disk. Begge servere kalder `stat` ved hvert kald.
+    en rigtig disk. Python-serveren kalder `stat` ved hvert kald.
     """
     subprocess.run(["docker", "volume", "rm", "-f", VOLUME], capture_output=True)
     docker(
@@ -86,7 +81,7 @@ def http_get(port: int, path: str) -> tuple[int, bytes]:
 
 def start_server(name: str, args: argparse.Namespace) -> tuple[int, float]:
     """Returnerer porten og sekunder fra `docker run` til første 200 på /predict."""
-    _, image_key, before, after = SERVERS[name]
+    _, image_key, extra = SERVERS[name]
     image = IMAGES[image_key][0]
     remove_server()
     start = time.perf_counter()
@@ -94,7 +89,7 @@ def start_server(name: str, args: argparse.Namespace) -> tuple[int, float]:
         "run", "-d", "--name", NAME, "--network", NETWORK, "--network-alias", "server",
         "--cpus", args.cpus, "--memory", args.memory, "--memory-swap", args.memory,
         "--read-only", "--tmpfs", "/tmp", "-v", f"{VOLUME}:/data:ro",
-        "-p", "127.0.0.1::8000", *before, image, *after,
+        "-p", "127.0.0.1::8000", *extra, image,
     )  # fmt: skip
     port = None
     while time.perf_counter() - start < 60:

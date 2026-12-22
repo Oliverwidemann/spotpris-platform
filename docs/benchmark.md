@@ -23,9 +23,11 @@ DATA_DIR=data uv run python scripts/parity.py
 
 ## Resultater
 
+**Python-kolonnen i tabellen er målt med 40 arbejdstråde** (FastAPI's standard), som serveren havde dengang. Siden er grænsen sat til 1 tråd, se [Trådpuljen](#trådpuljen-efter-ændringen). Kolonnen "Python, 1 tråd" svarer til serveren, som den er nu, men tallene er ikke målt igen i fuldt omfang.
+
 Begge containere fik 1 CPU og 512 MB. Hver celle er medianen med min og max i parentes: 5 runder pr. server, 10 cold starts pr. image.
 
-| Måling | Rust | Python | Python, 1 tråd |
+| Måling | Rust | Python, 40 tråde | Python, 1 tråd |
 |---|--:|--:|--:|
 | Svartid p50 ved 20 kald/s (ms) | 0,81 (0,40-1,57) | 10,17 (9,42-10,54) | 10,08 (6,47-11,02) |
 | Svartid p99 ved 20 kald/s (ms) | 2,15 (0,65-2,67) | 21,46 (15,03-74,95) | 35,54 (11,10-50,20) |
@@ -46,12 +48,27 @@ Rå tal ligger i [`bench/resultater/20261222T174311Z/`](../bench/resultater/2026
 
 En tidligere kørsel samme dag ligger i [`20261222T172631Z/`](../bench/resultater/20261222T172631Z/). Medianerne ligner, men den havde udsving, mens maskinen lavede andet: én Python-runde gav kun 73 kald/s mod normalt cirka 200, og to cold starts tog 1,8 og 2,6 sekunder. Derfor blev alt målt igen.
 
-"Python, 1 tråd" er Python-serveren med én arbejdstråd i stedet for FastAPI's 40 (`bench/python_en_traad.py`). Den er ikke sat ind i den rigtige server.
+"Python, 1 tråd" blev målt med et lille script, `bench/python_en_traad.py`, der satte FastAPI's trådpulje til 1. Scriptet ligger i git-historikken (commit `2fbdf4b`), men er fjernet, nu hvor serveren selv har grænsen.
+
+### Trådpuljen efter ændringen
+
+Serveren bruger nu 1 tråd, medmindre `SPOTPRIS_THREADS` siger andet. Senere samme dag blev samme image målt med den nye standard og med 40 tråde, 5 runder hver, median (min-max):
+
+| Måling | Før: 40 tråde | Efter: 1 tråd |
+|---|--:|--:|
+| Kald/s, 1 klient | 214 (204-216) | 213 (206-214) |
+| Kald/s, 16 klienter | 88 (85-89) | 207 (197-208) |
+| Svartid p50, 16 klienter (ms) | 186 (183-190) | 77 (77-81) |
+| Svartid p99, 16 klienter (ms) | 248 (245-272) | 88 (87-98) |
+
+Det var en kort måling (10 s med 1 klient og 15 s med 16 pr. runde), og rå tal er ikke gemt. En k3d-klynge kørte i samme Docker-VM.
+
+To tråde blev også prøvet og gav ikke nok: i en tidligere, mere støjfyldt måling (3 runder) var medianen med 16 klienter 204 kald/s ved 1 tråd, 72 ved 2, 50 ved 4 og 45 ved 40. Prisen for 1 tråd er, at kald venter i kø bag et langsomt kald. `/health` rammes ikke, men `/ready` gør.
 
 ## Hvad tallene siger
 
 - **Gennemløb.** På én CPU klarer Rust cirka 30 gange flere kald end Python (med 1 klient) og cirka 40 gange flere end Pythons bedste tal med mange klienter.
-- **Python taber halvdelen ved mange samtidige klienter.** Med 40 tråde om én CPU og én GIL falder gennemløbet fra cirka 190 til 83 kald/s, og hvert kald koster 12 ms CPU i stedet for cirka 5. Én arbejdstråd løser det. Det er en billig forbedring, hvis Python-serveren nogensinde bliver belastet.
+- **Python tabte halvdelen ved mange samtidige klienter.** Med 40 tråde om én CPU og én GIL falder gennemløbet fra cirka 190 til 83 kald/s, og hvert kald koster 12 ms CPU i stedet for cirka 5. Én arbejdstråd løser det, og det er nu standard.
 - **Rust havde samme slags problem.** Første udgave flyttede beregningen til `tokio::task::spawn_blocking`. Med 16 klienter gav det cirka 2.700 kald/s og en p99 på 86 ms. Nu regnes der direkte på den tråd, der modtog kaldet: 7.100 kald/s og p99 3 ms. De tal er fra en kort prøvemåling, hvor rå tal ikke blev gemt.
 - **Hukommelse og image** er cirka 20-30 og 15 gange mindre. På små maskiner kan der køre langt flere Rust-pods.
 - **Cold start** er cirka 7 gange hurtigere. Cirka 0,15 s af begge tal er nok Docker selv.
@@ -61,13 +78,15 @@ En tidligere kørsel samme dag ligger i [`20261222T172631Z/`](../bench/resultate
 Ja, til den belastning projektet har.
 
 - Modellen forudsiger 24 timer én gang om dagen, og svaret gemmes som en fil. Der kommer få kald, ikke hundreder i sekundet.
-- 10 ms svartid kan ingen mærke, og selv det dårligste tal (83 kald/s) er 7 millioner kald i døgnet.
+- 10 ms svartid kan ingen mærke, og selv det dårligste tal (83 kald/s med 40 tråde) er 7 millioner kald i døgnet.
 - 150 MB hukommelse kan være på enhver node.
 - Python-serveren deler feature-koden med træningen. Rust-serveren har sin egen kopi, som skal holdes ens. Facitfilerne i `fixtures/` og `parity.py` fanger afvigelser, men det er stadig to steder at rette.
 
 Rust kan betale sig, hvis kaldene bliver mange, hvis pods skal startes ofte (fx skalering fra nul), eller hvis hukommelsen på noderne er det, der koster penge.
 
 ## Metode
+
+Rust-serveren har siden målingen fået en baggrundstråd til at genindlæse filer. `/predict` spørger ikke længere filsystemet ved hvert kald; det er ikke målt igen.
 
 ```sh
 DATA_DIR=data uv run python bench/run.py
@@ -87,14 +106,14 @@ DATA_DIR=data uv run python bench/run.py
 | | Rust | Python |
 |---|---|---|
 | Processer | 1 | 1 uvicorn-worker (flere giver intet på 1 CPU og koster 150 MB hver) |
-| Tråde | 1 tokio-tråd (følger CPU-grænsen) | asyncio plus FastAPI's trådpulje |
+| Tråde | 1 tokio-tråd (følger CPU-grænsen) plus én, der genindlæser filer | asyncio plus trådpuljen: 40 i tabellen ovenfor, nu 1 |
 | `OMP_NUM_THREADS` | bruges ikke | 1 (sat i imaget). 24 rækker regnes hurtigere uden OpenMP, og CPU-grænsen overholdes |
 | Access-log | ingen | slået fra |
 
 ## Forbehold
 
-- **Docker på Mac** kører i en virtuel maskine. Tallene gælder ikke direkte for AKS, som desuden typisk bruger x86-maskiner med langsommere kerner.
-- **Maskinen var ikke dedikeret.** En k3d-klynge (`spotpris`) kørte i samme Docker-VM hele tiden. Brug forholdet mellem serverne mere end de absolutte tal.
+- **Docker på Mac** kører i en virtuel maskine. Tallene gælder ikke direkte for AKS. Projektet bruger ARM-noder som standard, men studieabonnementets kapacitet kan tvinge det over på x86, og kernerne er under alle omstændigheder langsommere end M4'ens.
+- **Maskinen var ikke dedikeret.** En k3d-klynge (`spotpris`) og containerne `bf-azurite` og `busy_elgamal` kørte i samme Docker-VM. Brug forholdet mellem serverne mere end de absolutte tal.
 - **p99 ved lavt tempo svinger meget** for begge (400 kald pr. runde giver kun 4 kald over p99). Læg ikke noget i forskelle på få millisekunder.
 - **Kun ét kald er målt.** `/predict` for én dato med 24 timer.
 - **Python er ikke profileret.** Det meste af tiden går sandsynligvis med at bygge features i pandas. Den kode kunne gøres hurtigere, men så ville den ikke længere være præcis den samme som i træningen.

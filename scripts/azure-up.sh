@@ -15,6 +15,9 @@ die() { echo "STOP: $*" >&2; exit 1; }
 for tool in az terraform docker kubectl python3 openssl; do
   command -v "$tool" >/dev/null || die "$tool mangler"
 done
+# Images bygges efter terraform apply. Uden Docker ville klyngen stå og koste penge.
+docker info >/dev/null 2>&1 || die "Docker svarer ikke; start Docker Desktop"
+. "$root/scripts/azure-state.sh"
 
 step "Kontrollerer abonnementet (før alt andet)"
 subscription=$(az account show --query id -o tsv) || die "kør 'az login' først"
@@ -30,6 +33,12 @@ sys.exit(0 if ok else 1)' ||
   die "abonnementet er ikke et aktivt Azure for Students med spending limit slået til"
 export ARM_SUBSCRIPTION_ID=$subscription
 
+adopt_old_state
+recorded=$(recorded_subscription)
+if has_resources "$state_file" && [ -n "$recorded" ] && [ "$recorded" != "$subscription" ]; then
+  die "der findes ressourcer i et andet abonnement; skift med 'az account set' eller riv dem ned først"
+fi
+
 grep -qs '^[[:space:]]*budget_email' "$root/infra/azure/terraform.tfvars" || [ -n "${TF_VAR_budget_email:-}" ] ||
   die "sæt budget_email i infra/azure/terraform.tfvars (se terraform.tfvars.example) eller TF_VAR_budget_email"
 
@@ -40,11 +49,11 @@ for provider in Microsoft.ContainerService Microsoft.ContainerRegistry Microsoft
   az provider register --subscription "$subscription" --namespace "$provider" --wait
 done
 
-tf init -input=false >/dev/null
+tf_init
 # Værdierne hentes fra Terraform, så terraform.tfvars også gælder her.
 value() { echo "var.$1" | tf console | tr -d '"'; }
-location=$(TF_VAR_budget_email=${TF_VAR_budget_email:-x@example.com} value location)
-vm_size=$(TF_VAR_budget_email=${TF_VAR_budget_email:-x@example.com} value node_vm_size)
+location=$(TF_VAR_budget_email=${TF_VAR_budget_email:-x@example.invalid} value location)
+vm_size=$(TF_VAR_budget_email=${TF_VAR_budget_email:-x@example.invalid} value node_vm_size)
 
 step "Kontrollerer $vm_size i $location"
 arch=$(az vm list-skus --subscription "$subscription" -l "$location" --size "$vm_size" -o json |
@@ -64,6 +73,20 @@ az vm list-usage --subscription "$subscription" -l "$location" -o table | grep -
 step "Terraform apply"
 plan="$root/infra/azure/spotpris.tfplan"
 tf plan -input=false -out="$plan"
+# Gemmes ved state (ikke i git), så azure-down.sh ikke river ned i det forkerte abonnement.
+echo "$subscription" >"$subscription_file"
+# Herfra kan der findes ressourcer, der koster. Enhver afbrydelse skal sige det højt.
+finished=
+warn_cost() {
+  [ -z "$finished" ] || return 0
+  printf '\n%s\n%s\n  %s\n' \
+    "ADVARSEL: azure-up.sh stoppede efter, at terraform apply var gået i gang." \
+    "Der kan findes ressourcer i Azure, som koster penge. Riv dem ned med:" \
+    "  $root/scripts/azure-down.sh" >&2
+}
+trap warn_cost EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 tf apply -input=false "$plan"
 rm -f "$plan"
 
@@ -138,3 +161,4 @@ kubectl --context spotpris -n spotpris port-forward svc/grafana 13000:3000     #
 kubectl --context spotpris -n spotpris get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
 scripts/azure-maal.sh azure                                                    # målinger
 TEXT
+finished=1

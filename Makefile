@@ -94,7 +94,9 @@ sikkerhed-test:
 
 # Sårbarheder med en rettelse i de byggede images. Se docs/sikkerhed.md om resten.
 scan:
-	@for image in spotpris-ingest:dev spotpris-serving:dev; do \
+	@# Rust-serveren udrulles ikke i klyngen, så `make images` bygger den ikke.
+	docker build --provenance=false -f rust/server/Dockerfile -t spotpris-server:dev .
+	@for image in spotpris-ingest:dev spotpris-serving:dev spotpris-server:dev; do \
 		trivy image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed $$image; \
 	done
 

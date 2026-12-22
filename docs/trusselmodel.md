@@ -58,7 +58,7 @@ Tillidsgrænser: internet mod klynge, pod mod pod, pod mod node, klynge mod Azur
 | T2 | Tampering | Modelfilen udskiftes og giver kodekørsel | Kun jobs kan skrive i `/data`; serveren monterer skrivebeskyttet. I Azure en læse-identitet til serveren og en skrive-identitet til jobs, ingen kontonøgler |
 | T3 | Tampering | Ondsindet afhængighed eller image | Lockfiler, images fastlåst på digest, image- og filscanning, små runtime-images |
 | T4 | Repudiation | Ændringer kan ikke spores | Git-historik og PR'er. Modelversion i hver forudsigelse og evaluering. Ingen audit-log i klyngen (bevidst) |
-| T5 | Information disclosure | Hemmelighed eller Azure-id committes | `.gitignore`, gitleaks på hele historikken i CI, ingen id'er eller emails i git |
+| T5 | Information disclosure | Hemmelighed eller Azure-id committes | `.gitignore`, gitleaks på hele historikken i CI, ingen id'er eller emails i filerne. Undtagelse: hver commit bærer forfatterens emailadresse, og den står i den offentlige historik (se nedenfor) |
 | T6 | Information disclosure | En pod stjæler tokens til API-server eller Azure | Ingen ServiceAccount-token, hvor det ikke er nødvendigt. NetworkPolicy spærrer for metadata-tjenesten. Lageradgang er knyttet til ServiceAccount |
 | T7 | Denial of service | En pod spiser nodens CPU eller hukommelse | Requests og limits på alle containere |
 | T8 | Denial of service / omkostning | Glemt klynge brænder kreditten af | Spending limit kræves af opstartsscriptet, budgetalarm, nedrivningsscript der kontrollerer resultatet |
@@ -68,6 +68,7 @@ Tillidsgrænser: internet mod klynge, pod mod pod, pod mod node, klynge mod Azur
 
 ## Bevidst ikke dækket
 
+- **Emailadressen i commit-historikken.** Git gemmer forfatterens adresse i hver commit, så den er offentlig sammen med repoet. Den kan kun fjernes ved at omskrive historikken. Nye commits kan bruge GitHubs `noreply`-adresse (`git config user.email`).
 - **Signering af images og admission-kontrol.** Én udvikler bygger og udruller selv.
 - **Signering af modelfilen.** Skriveadgang til `/data` er lig med kodekørsel. Det holdes nede med adgangsstyring alene. Et format uden pickle (serveren i Rust læser `model.json`) ville fjerne problemet.
 - **Privat API-server, private endpoints og firewall for udgående trafik.** Koster penge. API-serveren i Azure er offentlig og beskyttet med login; den kan begrænses til egne IP-adresser med en variabel.

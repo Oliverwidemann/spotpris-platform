@@ -1,38 +1,24 @@
-//! Prometheus-målinger. MAE og seneste pris aflæses fra filerne ved hver skrabning.
+//! Prometheus-målinger. MAE og seneste pris kommer fra filerne, som `Store` har læst.
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use chrono::{Days, NaiveDate};
 use prometheus::{
     Encoder, Gauge, GaugeVec, HistogramOpts, HistogramVec, IntCounterVec, Opts, Registry,
     TextEncoder,
 };
-use serde::Deserialize;
 
-use crate::predict::{AREA, parse_date};
 use crate::store::Store;
 
 const BUCKETS: [f64; 11] = [
     0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5,
 ];
-const WINDOWS: [(&str, u64); 2] = [("7d", 7), ("30d", 30)];
 
 /// Tællerne, der lever lige så længe som processen.
 pub struct Metrics {
     registry: Registry,
     requests: IntCounterVec,
     duration: HistogramVec,
-}
-
-#[derive(Deserialize)]
-struct Evaluation {
-    hours: u32,
-    mae_model: f64,
-    mae_baseline: f64,
 }
 
 impl Metrics {
@@ -94,7 +80,7 @@ fn data_registry(store: &Store) -> Result<Registry> {
         Opts::new("baseline_mae_eur", "MAE for samme pris som i går"),
         &["window"],
     )?;
-    for (window, (mae_model, mae_baseline)) in rolling_mae(store.root()) {
+    for (&window, &(mae_model, mae_baseline)) in store.mae().iter() {
         model.with_label_values(&[window]).set(mae_model);
         baseline.with_label_values(&[window]).set(mae_baseline);
     }
@@ -110,61 +96,4 @@ fn data_registry(store: &Store) -> Result<Registry> {
         registry.register(Box::new(latest))?;
     }
     Ok(registry)
-}
-
-/// Datoerne med en evaluering, stigende. Andre filer (fx midlertidige) springes over.
-fn evaluation_days(folder: &Path) -> Vec<NaiveDate> {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return Vec::new();
-    };
-    let mut days: Vec<NaiveDate> = entries
-        .filter_map(|entry| {
-            let name = entry.ok()?.file_name();
-            parse_date(name.to_str()?.strip_suffix(".json")?)
-        })
-        .collect();
-    days.sort();
-    days
-}
-
-fn read_evaluation(path: &Path) -> Result<Evaluation> {
-    let text = fs::read_to_string(path)?;
-    Ok(serde_json::from_str(&text)?)
-}
-
-/// (model, baseline) pr. vindue, vægtet efter timer.
-///
-/// Vinduet slutter ved den seneste evaluering, ikke i dag, så et replay også kan aflæses.
-fn rolling_mae(root: &Path) -> BTreeMap<&'static str, (f64, f64)> {
-    let mut result = BTreeMap::new();
-    let folder = root.join("evaluations").join(AREA);
-    let days = evaluation_days(&folder);
-    let Some(&last) = days.last() else {
-        return result;
-    };
-
-    let longest = WINDOWS.iter().map(|w| w.1).max().unwrap_or(0);
-    let mut evaluations = Vec::new();
-    for day in days.into_iter().filter(|d| *d > last - Days::new(longest)) {
-        match read_evaluation(&folder.join(format!("{day}.json"))) {
-            Ok(evaluation) => evaluations.push((day, evaluation)),
-            Err(error) => eprintln!("WARN springer ulæselig evaluering over: {day}: {error}"),
-        }
-    }
-
-    for (window, length) in WINDOWS {
-        let since = last - Days::new(length);
-        let mut hours = 0.0;
-        let mut model = 0.0;
-        let mut baseline = 0.0;
-        for (_, e) in evaluations.iter().filter(|(day, _)| *day > since) {
-            hours += f64::from(e.hours);
-            model += e.mae_model * f64::from(e.hours);
-            baseline += e.mae_baseline * f64::from(e.hours);
-        }
-        if hours > 0.0 {
-            result.insert(window, (model / hours, baseline / hours));
-        }
-    }
-    result
 }

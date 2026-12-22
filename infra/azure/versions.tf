@@ -4,8 +4,9 @@ terraform {
     azurerm = { source = "hashicorp/azurerm", version = "5.16.0" }
     random  = { source = "hashicorp/random", version = "3.9.1" }
   }
-  # State ligger lokalt i denne mappe og er ignoreret af git. Mistes den, ryddes der op
-  # med hånden, se scripts/azure-down.sh.
+  # State ligger lokalt. scripts/azure-state.sh giver stien (.git/spotpris-terraform/) til
+  # `terraform init`. Mistes den, ryddes der op med scripts/azure-down.sh.
+  backend "local" {}
 }
 
 # Abonnementet vælges med ARM_SUBSCRIPTION_ID, så intet id står i git.

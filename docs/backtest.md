@@ -6,7 +6,7 @@ Kørt 22. december 2026 med `spotpris-backtest` på DK1. Testperiode 1. januar 2
 
 - Samlet slår modellen "samme pris som i går" med **2,46 EUR/MWh** (32,52 mod 34,98, altså 7 %). 95 %-intervallet er [1,08; 3,67] med uge-blokke og [0,45; 4,00] med måneds-blokke.
 - **I 2022 taber modellen** (63,29 mod 59,66). I 2021 er forspringet så lille, at det ikke kan skelnes fra nul.
-- Fra 2023 vinder den hvert år med 12–15 % og i alle 48 måneder.
+- Fra 2023 vinder den hvert år med 12–15 % og i alle 48 måneder. August 2023 er dog reelt uafgjort (24,12 mod 24,15).
 - Testresultatet fra 2026 (29,64 mod 33,65) er altså repræsentativt for 2023–2026, men ikke for urolige år.
 
 ## MAE og RMSE

@@ -33,6 +33,10 @@ variable "budget_email" {
     condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.budget_email))
     error_message = "budget_email skal være en emailadresse."
   }
+  validation {
+    condition     = !endswith(lower(var.budget_email), "@example.com")
+    error_message = "budget_email er stadig eksemplet; så når budgetalarmen ikke frem."
+  }
 }
 
 variable "budget_amount" {

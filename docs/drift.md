@@ -38,7 +38,7 @@ Fælles manifester ligger i `deploy/base/`, det lokale (klynge, lager, porte) i 
 
 Alle har `concurrencyPolicy: Forbid`. Det gælder kun inden for samme CronJob, så `make bootstrap` og `make run-job` sætter desuden CronJobs på pause og venter på kørende jobs, før de starter.
 
-Alarmer (`ForaeldedePriser`, `IngenPrisdata`, `ModelDaarligereEndBaseline`, `JobFejlet`) ses i Prometheus og på dashboardet. Der er ingen Alertmanager, så der sendes ingen besked.
+Alarmer (`ForaeldedePriser`, `IngenPrisdata`, `ModelDaarligereEndBaseline`, `JobFejlet`) ses i Prometheus og på dashboardet. Der er ingen Alertmanager, så der sendes ingen besked. Færdige og fejlede jobs ryddes væk efter et døgn (`ttlSecondsAfterFinished`), og så forsvinder `JobFejlet` også.
 
 ## Azure (AKS)
 
@@ -50,7 +50,7 @@ scripts/azure-maal.sh azure  # målinger, kør inden for en time efter opstart
 scripts/azure-down.sh        # river ned og kontrollerer, at ingen resource groups er tilbage
 ```
 
-Begge scripts kan køres igen. `azure-up.sh` bruger sin egen kubeconfig (`infra/azure/kubeconfig`), så din egen ikke ændres. Terraform-state ligger kun lokalt i `infra/azure/`. **Slet den ikke, mens ressourcerne findes.**
+Begge scripts kan køres igen. `azure-up.sh` bruger sin egen kubeconfig (`infra/azure/kubeconfig`), så din egen ikke ændres. Terraform-state ligger kun lokalt, i `.git/spotpris-terraform/`, som er fælles for alle worktrees. **Slet den ikke, mens ressourcerne findes.** En ældre state i `infra/azure/` flyttes automatisk derhen. `azure-down.sh` stopper, hvis det aktive abonnement ikke er det, der blev udrullet i, og sletter til sidst grupperne `spotpris` og `MC_spotpris`, hvis de stadig findes.
 
 Forventet pris, mens klyngen kører (listepriser i USD, `swedencentral`, december 2026):
 
@@ -160,7 +160,7 @@ MAE i EUR/MWh.
 - Modellen slår baseline samlet set, men kun på 17 af de 34 dage. På de 17 dage vinder den i gennemsnit 23,6 EUR/MWh, og på de andre 17 taber den i gennemsnit 9,3. Gevinsten ligger altså i få, store sejre.
 - Den taber i uge 47 (første uge) og på den ene dag i uge 52.
 - Fejlen er langt højere end testperiodens 29,64. Baseline er også højere (54,90 mod 33,65), så perioden var usædvanlig svær, især uge 49.
-- 34 dage fra én vinter er for lidt til at konkludere noget sikkert. Det er walk-forward-testen i fase 7, der skal afgøre det.
+- 34 dage fra én vinter er for lidt til at konkludere noget sikkert. Det er walk-forward-testen i fase 6, der skal afgøre det.
 
 Gentræningen 18/12 sammenlignede på 20/11 – 17/12, som ingen af modellerne havde set: opskriften 49,39, startmodellen 49,91, baseline 57,76. Den nye blev taget i brug. Forskellen på cirka 1 % er støj og viser ikke, at den er bedre.
 
