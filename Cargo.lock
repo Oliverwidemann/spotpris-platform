@@ -1426,6 +1426,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "spotpris-backtest"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "serde",
+ "serde_json",
+ "spotpris-core",
+ "tempfile",
+]
+
+[[package]]
 name = "spotpris-core"
 version = "0.1.0"
 dependencies = [
