@@ -107,7 +107,7 @@ Azure Files ville give SMB-låse på tværs af pods, men planen kræver Blob Sto
 | Image | HIGH med rettelse | HIGH uden rettelse | Vurdering |
 |---|--:|--:|---|
 | `spotpris-serving` | 0 | 53 | Debians pakker i base-imaget, ingen rettelse udgivet endnu. Imaget genbygges, når den kommer |
-| `spotpris-ingest` | 2 (`libc6`, `libssl3`) | 1 | **Skal rettes:** skift til `rust:1.98.1-slim-trixie` og `distroless/cc-debian13`, som giver 0 fund |
+| `spotpris-ingest` | 0 | 1 | Bygget på Debian trixie, hvor de to tidligere fund er rettet |
 | `kube-state-metrics:v2.21.0` | 0 | 0 | |
 | `prometheus:v3.17.0` | Go-biblioteker | | Nyeste version. Fundene venter på en udgivelse bygget med ny Go. Intet er udstillet på internettet |
 | `grafana:13.4.1` | busybox, OpenSSL, Go i medfølgende plugins | | Nyeste version (22. december). Vi bruger kun Prometheus-datakilden |
