@@ -82,9 +82,12 @@ Hver fase er en pull request. Fase 1 og 2 er uafhængige af hinanden.
 
 ## Arbejdsform
 
-- **Claude Opus** holder styr på mål og rækkefølge, skriver afgrænsede opgaver og reviewer koden.
-- **Claude Sonnet** koder én afgrænset opgave ad gangen med faste krav og en testkommando.
-- **Oliver** godkender hver fase, merger pull requests og skal kunne forklare koden før merge. Kernen i Rust-ingestion skriver han selv, fordi det er her, Rust skal læres.
+- **Claude Opus** planlægger og reviewer. **Claude Sonnet** skriver koden.
+- Claude merger selv pull requests, når CI er grøn.
+- Oliver skriver ikke koden, men får en guide i `docs/guide/`, så projektet kan forstås og forklares.
+- Azure må ikke koste penge: kun studiekredit med udgiftsspærre, og alt slettes efter brug.
+
+Løbende status står i `STATUS.md`, begrundelser i `BESLUTNINGER.md` og formater i `docs/kontrakter.md`.
 
 ## Regler for repoet
 
