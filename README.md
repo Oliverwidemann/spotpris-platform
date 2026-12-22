@@ -2,7 +2,7 @@
 
 Predicts tomorrow's hourly electricity spot prices for western Denmark (DK1), before the day-ahead auction closes at 12:00, and keeps measuring whether that beats the naive forecast "same price as yesterday". Runs on Kubernetes, locally (k3d) and on Azure (AKS).
 
-This is a solo learning project, not a product. It was made with AI. The model recipe comes from an earlier course project.
+This is a solo learning project, not a product. It was made with the help of AI. The model recipe comes from an earlier course project.
 
 ## Architecture
 
