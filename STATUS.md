@@ -18,4 +18,4 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
 | Terraform, Blob Storage, AKS og managed identity | 7 | Skrevet og planlagt, ikke kørt | `infra/azure/`, `deploy/azure/`, `scripts/azure-up.sh` |
 | k3d mod Azure dokumenteret | 7 | Mangler Azure-målingen | `scripts/azure-maal.sh`, `docs/drift.md` |
-| README og forklarende guide | 8 | Mangler | |
+| README og forklarende guide | 8 | Færdig, på nær Azure-resultaterne | `README.md`, `docs/guide/` |
