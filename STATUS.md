@@ -12,7 +12,7 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | Model gemt som artefakt | 1 | Færdig | `model/src/spotpris_model/train.py` |
 | Python-server med egne metrics i k3d | 3 | Mangler | |
 | Daglig drift og overvågning af MAE | 4 | Mangler | |
-| Rust-server og benchmark | 5 | Mangler | |
+| Rust-server og benchmark | 5 | Færdig | `rust/server`, `scripts/parity.py`, `docs/benchmark.md` |
 | Backtesting med walk-forward og look-ahead bias | 6 | Mangler | |
 | Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Mangler | |
 | Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
