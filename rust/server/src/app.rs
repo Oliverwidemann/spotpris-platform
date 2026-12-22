@@ -2,10 +2,11 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, mpsc};
+use std::thread;
+use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use axum::extract::{self, Query, Request};
 use axum::http::{Method, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -20,6 +21,11 @@ use crate::store::Store;
 
 const ROUTES: [&str; 4] = ["/predict", "/health", "/ready", "/metrics"];
 
+/// Så ofte ses der efter nye filer.
+const REFRESH_EVERY: Duration = Duration::from_secs(5);
+/// Evalueringerne (op til 30 filer) læses kun hver sjette gang; de skifter en gang i døgnet.
+const MAE_EVERY: u32 = 6;
+
 /// Det, alle kald deler.
 pub struct State {
     store: Store,
@@ -32,6 +38,36 @@ impl State {
             store: Store::new(data_dir),
             metrics: Metrics::new()?,
         })
+    }
+
+    /// Læser filerne på en baggrundstråd, så et lager, der hænger, ikke får kald til at
+    /// hænge. Venter højst `first_wait` på den første indlæsning.
+    pub fn watch_files(self: &Arc<Self>, first_wait: Duration) -> Result<()> {
+        let state = self.clone();
+        let (first_done, first) = mpsc::channel();
+        thread::Builder::new()
+            .name("genindlaes".to_string())
+            .spawn(move || {
+                let mut round = 0;
+                loop {
+                    // En panic må ikke stoppe genindlæsningen for altid.
+                    let _ = catch_unwind(AssertUnwindSafe(|| {
+                        state.store.refresh_files();
+                        if round == 0 {
+                            state.store.refresh_mae();
+                        }
+                    }));
+                    round = (round + 1) % MAE_EVERY;
+                    // Ingen lytter efter første runde; det er i orden.
+                    let _ = first_done.send(());
+                    thread::sleep(REFRESH_EVERY);
+                }
+            })
+            .context("kan ikke starte tråden, der læser filerne")?;
+        if first.recv_timeout(first_wait).is_err() {
+            eprintln!("WARN lageret svarer langsomt; starter uden model og priser");
+        }
+        Ok(())
     }
 }
 
@@ -80,7 +116,7 @@ async fn measure(extract::State(state): Shared, request: Request, next: Next) ->
 /// Arbejdet køres direkte på den async-tråd, der modtog kaldet. Det tager under et millisekund,
 /// så det kan ikke betale sig at flytte det til `spawn_blocking`: målt med 1 CPU og 16 klienter
 /// gav de mange ekstra tråde under halvt så mange kald/s og en p99 på 86 ms mod 3 ms.
-/// Prisen er, at en genindlæsning af filerne (få millisekunder) får andre kald til at vente.
+/// Kaldene rører ikke lageret; det gør kun tråden fra `State::watch_files`.
 fn guarded(work: impl FnOnce() -> Response) -> Response {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
         // Selve fejlen er allerede skrevet til loggen af Rusts panic-hook.

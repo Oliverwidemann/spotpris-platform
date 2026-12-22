@@ -119,4 +119,4 @@ Undtagelser i Terraform (`#trivy:ignore` i `main.tf`):
 | AZU-0041: API-serveren er ikke begrænset til IP-adresser | En bærbar skifter adresse. Kræver login, og `api_authorized_ip_ranges` kan sættes |
 | AZU-0012: ingen netværksregler på lagerkontoen | Kræver selvstyret VNet. Kun Entra-identiteter med en rolle har adgang |
 
-Ikke dækket i Azure ud over listen i trusselmodellen: lokale Kubernetes-konti er slået til (simplere login end Entra-integration), og Terraform-state ligger ukrypteret på udviklerens maskine.
+Ikke dækket i Azure ud over listen i trusselmodellen: lokale Kubernetes-konti er slået til (simplere login end Entra-integration), og Terraform-state ligger ukrypteret på udviklerens maskine (i `.git/spotpris-terraform/`, fælles for alle worktrees).

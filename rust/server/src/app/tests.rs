@@ -49,8 +49,20 @@ fn data_dir() -> TempDir {
     dir
 }
 
+fn state(dir: &TempDir) -> Arc<State> {
+    let state = Arc::new(State::new(dir.path()).unwrap());
+    load(&state);
+    state
+}
+
+/// Det, baggrundstråden gør, men med det samme, så testen ikke skal vente.
+fn load(state: &State) {
+    state.store.refresh_files();
+    state.store.refresh_mae();
+}
+
 fn server(dir: &TempDir) -> Router {
-    router(Arc::new(State::new(dir.path()).unwrap()))
+    router(state(dir))
 }
 
 async fn call(app: &Router, method: &str, uri: &str) -> (u16, String) {
@@ -155,7 +167,8 @@ async fn errors_have_the_contract_format() {
 #[tokio::test]
 async fn without_data_the_server_is_alive_but_not_ready() {
     let dir = tempfile::tempdir().unwrap();
-    let app = server(&dir);
+    let state = state(&dir);
+    let app = router(state.clone());
 
     assert_eq!(call(&app, "GET", "/health").await.0, 200);
     assert_eq!(call(&app, "GET", "/ready").await.0, 503);
@@ -166,6 +179,7 @@ async fn without_data_the_server_is_alive_but_not_ready() {
 
     // Med en model, men stadig uden priser.
     write_model(dir.path(), "v1");
+    load(&state);
     let (status, body) = get_json(&app, "/predict?date=2026-03-15").await;
     assert_eq!(
         (status, &body["error"]),
@@ -176,20 +190,24 @@ async fn without_data_the_server_is_alive_but_not_ready() {
 #[tokio::test]
 async fn new_files_are_picked_up_and_bad_ones_ignored() {
     let dir = data_dir();
-    let app = server(&dir);
+    let state = state(&dir);
+    let app = router(state.clone());
     let version =
         async || get_json(&app, "/predict?date=2026-03-15").await.1["model_version"].clone();
     assert_eq!(version().await, "v1");
 
     write_model(dir.path(), "v2");
+    load(&state);
     assert_eq!(version().await, "v2");
 
     fs::write(dir.path().join("models/current.json"), "{halv").unwrap();
     fs::write(price_path(dir.path(), "DK1"), "ikke parquet").unwrap();
+    load(&state);
     assert_eq!(version().await, "v2");
 
     fs::remove_file(dir.path().join("models/current.json")).unwrap();
     fs::remove_file(price_path(dir.path(), "DK1")).unwrap();
+    load(&state);
     assert_eq!(version().await, "v2");
     assert_eq!(call(&app, "GET", "/ready").await.0, 200);
 }
@@ -228,4 +246,22 @@ async fn metrics_have_the_same_names_as_python() {
         assert!(text.lines().any(|l| l == line), "mangler {line} i\n{text}");
     }
     assert!(!text.contains("scanner"));
+}
+
+/// En navngivet pipe uden en skriver får læsningen til at hænge, som et dødt netværksdrev.
+#[tokio::test]
+async fn a_hanging_store_does_not_hang_the_calls() {
+    let dir = data_dir();
+    let prices = price_path(dir.path(), "DK1");
+    fs::remove_file(&prices).unwrap();
+    let made = std::process::Command::new("mkfifo").arg(&prices).status();
+    assert!(made.unwrap().success());
+
+    let state = Arc::new(State::new(dir.path()).unwrap());
+    state.watch_files(Duration::from_millis(200)).unwrap();
+    let app = router(state);
+
+    assert_eq!(call(&app, "GET", "/health").await.0, 200);
+    assert_eq!(call(&app, "GET", "/ready").await.0, 503);
+    assert_eq!(call(&app, "GET", "/metrics").await.0, 200);
 }
