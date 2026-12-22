@@ -24,13 +24,13 @@ Rækkefølgen er fast:
 - Ingen pris fra den forudsagte dato må indgå.
 - Træning dropper rækker med NaN. Ved forudsigelse sendes NaN ind i træerne, som har en retning for manglende værdier.
 
-## Model: `$DATA_DIR/models/current/`
+## Model: `$DATA_DIR/models/`
 
 - `model.joblib`: scikit-learn-modellen (bruges af Python).
 - `model.json`: træerne (bruges af Rust).
 - `meta.json`: `version`, `trained_at`, `area`, `train_start`, `train_end`, `features`, `metrics`.
 
-Alle versioner ligger i `$DATA_DIR/models/<version>/`, og `current/` er en kopi af den, der er i brug.
+Hver version ligger i `$DATA_DIR/models/<version>/`, og `$DATA_DIR/models/current.json` (`{"version": "..."}`) peger på den, der er i brug. Pegefilen skrives atomisk og sidst. Læs den én gang og hent alle filer fra samme version.
 
 ```json
 {"format_version": 1, "features": ["hour_dk", "..."], "baseline": 80.0,

@@ -1,0 +1,33 @@
+[project]
+name = "spotpris-platform"
+version = "0.1.0"
+requires-python = "==3.12.*"
+# Roden afhænger af medlemmerne, så `uv run` virker i en frisk klon.
+dependencies = ["spotpris-model"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["model"]
+
+[tool.uv.sources]
+spotpris-model = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["explore"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["spotpris_model"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+norecursedirs = ["explore", "data", "fixtures", "target", ".*"]
