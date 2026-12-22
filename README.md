@@ -2,9 +2,7 @@
 
 Predicts tomorrow's hourly electricity spot prices for western Denmark (DK1), before the day-ahead auction closes at 12:00, and keeps measuring whether that beats the naive forecast "same price as yesterday". Runs on Kubernetes, locally (k3d) and on Azure (AKS).
 
-This is a solo learning project, not a product. **The platform was built with Claude:** Claude Opus planned and reviewed, Claude Sonnet wrote the platform code. The model recipe comes from an earlier course project.
-
-A guide to how everything works, in Danish, starts at [`docs/guide/00-overblik.md`](docs/guide/00-overblik.md).
+This is a solo learning project, not a product. It was made with AI. The model recipe comes from an earlier course project.
 
 ## Architecture
 

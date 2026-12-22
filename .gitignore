@@ -48,10 +48,6 @@ target/
 crash.log
 crash.*.log
 
-# Claude Code: lokale indstillinger og worktrees
-.claude/settings.local.json
-.claude/worktrees/
-
 # Editor, OS og logs
 .vscode/
 .idea/
