@@ -1,0 +1,46 @@
+# Prometheus og kube-state-metrics skal tale med API-serveren. I k3s er det server-noden
+# på port 6443 i Dockers net, hvis adresse skifter fra klynge til klynge.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-server
+  namespace: spotpris
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [prometheus, kube-state-metrics]}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: {cidr: 172.16.0.0/12}
+        - ipBlock: {cidr: 192.168.0.0/16}
+      ports:
+        - {protocol: TCP, port: 6443}
+---
+# NodePorts: trafikken kommer enten fra Dockers net (reglen tjekkes, før kube-proxy har
+# skiftet afsender) eller, når den går via en anden node, fra nodens egen adresse i
+# pod-nettet (.0 eller .1 i hvert node-subnet). Ingen af delene er adresser, en pod kan få.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nodeport
+  namespace: spotpris
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [spotpris, grafana, prometheus]}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock: {cidr: 172.16.0.0/12}
+        - ipBlock: {cidr: 192.168.0.0/16}
+        - ipBlock: {cidr: 10.42.0.0/32}
+        - ipBlock: {cidr: 10.42.0.1/32}
+        - ipBlock: {cidr: 10.42.1.0/32}
+        - ipBlock: {cidr: 10.42.1.1/32}
+        - ipBlock: {cidr: 10.42.2.0/32}
+        - ipBlock: {cidr: 10.42.2.1/32}
+      ports:
+        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 3000}
+        - {protocol: TCP, port: 9090}

@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ../base
   - storage.yaml
+  - networkpolicy.yaml
 patches:
   - target: {kind: Service, name: spotpris}
     patch: |-

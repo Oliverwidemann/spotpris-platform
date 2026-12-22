@@ -5,3 +5,7 @@
 **/.venv
 **/.env
 **/.env.*
+**/.terraform
+**/*.tfstate*
+**/*.tfvars
+**/kubeconfig

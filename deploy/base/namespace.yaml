@@ -5,3 +5,5 @@ metadata:
   labels:
     # Klyngen afviser pods, der kører som root eller beder om ekstra rettigheder.
     pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

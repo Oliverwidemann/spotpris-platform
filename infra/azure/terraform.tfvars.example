@@ -1,0 +1,7 @@
+# Kopiér til terraform.tfvars (ignoreret af git) og udfyld.
+budget_email = "dig@example.com"
+
+# location                 = "swedencentral"
+# node_vm_size             = "Standard_B2ps_v2"
+# budget_amount            = 10
+# api_authorized_ip_ranges = ["203.0.113.7/32"]

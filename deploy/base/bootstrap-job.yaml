@@ -13,9 +13,10 @@ spec:
   activeDeadlineSeconds: 3600
   template:
     metadata:
-      labels: {app: spotpris-job}
+      # Kun backfill-containeren bruger nettet, men en NetworkPolicy gælder hele pod'en.
+      labels: {app: spotpris-job, spotpris/internet: https}
     spec:
-      serviceAccountName: spotpris
+      serviceAccountName: spotpris-job
       automountServiceAccountToken: false
       restartPolicy: Never
       securityContext:

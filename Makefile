@@ -8,7 +8,8 @@ NS        := spotpris
 DATA_CLUSTER ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/data/cluster
 API_URL   := http://127.0.0.1:18000
 
-.PHONY: demo cluster images deploy secrets bootstrap run-job show test down grafana-password
+.PHONY: demo cluster images deploy secrets bootstrap run-job show test down grafana-password \
+	sikkerhed-test scan
 # concurrencyPolicy gælder kun inden for ét CronJob. Jobs startet i hånden pauser derfor
 # CronJobs og venter på dem, der kører, så to aldrig skriver i /data samtidig.
 PAUSED := sh deploy/k3d/paused.sh k3d-$(CLUSTER) $(NS)
@@ -86,6 +87,16 @@ test:
 	uv run ruff format --check .
 	uv run pytest -q
 	cargo test --workspace --locked
+
+# Viser, at tilladt trafik virker, og at forbudt trafik blokeres.
+sikkerhed-test:
+	scripts/sikkerhed-test.sh k3d-$(CLUSTER)
+
+# Sårbarheder med en rettelse i de byggede images. Se docs/sikkerhed.md om resten.
+scan:
+	@for image in spotpris-ingest:dev spotpris-serving:dev; do \
+		trivy image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed $$image; \
+	done
 
 # Data i $(DATA_CLUSTER) bliver liggende, så næste `make demo` er hurtig.
 down:
