@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["rust/core", "rust/ingest"]
+members = ["rust/core", "rust/ingest", "rust/server"]
 
 [workspace.package]
 edition = "2024"
@@ -9,12 +9,19 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1.0"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 arrow = { version = "60.2", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 chrono-tz = "0.10"
 clap = { version = "4.6", features = ["derive", "env"] }
+# `process` giver process_*-målingerne (kun på Linux).
+prometheus = { version = "0.14", default-features = false, features = ["process"] }
 parquet = { version = "60.2", default-features = false, features = ["arrow", "snap"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# float_roundtrip: tærsklerne i model.json skal læses bit for bit, ellers kan en værdi lige på
+# tærsklen gå den forkerte vej i et træ.
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
 tempfile = "3.27"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+tower = { version = "0.5", features = ["util"] }
 ureq = "3.3"

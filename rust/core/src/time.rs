@@ -1,16 +1,23 @@
 //! Dansk tid. Alt gemmes i UTC, men datoer (døgn) regnes i Europe/Copenhagen.
 
-use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Timelike, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, TimeDelta, TimeZone, Timelike, Utc};
 use chrono_tz::Europe::Copenhagen;
 
 /// UTC-tidspunktet, hvor en dansk dato begynder (kl. 00:00 dansk tid).
 pub fn local_midnight_utc(date: NaiveDate) -> DateTime<Utc> {
-    // Sommer- og vintertid skifter kl. 02-03, så midnat findes altid præcis én gang.
-    Copenhagen
-        .from_local_datetime(&date.and_time(NaiveTime::MIN))
-        .single()
-        .expect("midnat findes altid præcis én gang i Europe/Copenhagen")
-        .with_timezone(&Utc)
+    let midnight = date.and_time(NaiveTime::MIN);
+    // Siden 1980 skifter uret kl. 02-03, så midnat findes præcis én gang. Under 2. verdenskrig
+    // skete det også ved midnat: så begynder døgnet ved den første time, der findes.
+    let local = Copenhagen
+        .from_local_datetime(&midnight)
+        .earliest()
+        .or_else(|| {
+            Copenhagen
+                .from_local_datetime(&(midnight + TimeDelta::hours(1)))
+                .earliest()
+        })
+        .expect("enten kl. 00 eller kl. 01 findes i Europe/Copenhagen");
+    local.with_timezone(&Utc)
 }
 
 /// Den danske dato, som et UTC-tidspunkt falder på.

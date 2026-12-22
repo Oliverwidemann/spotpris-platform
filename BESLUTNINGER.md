@@ -13,3 +13,4 @@
 | 2026-12-22 | Blob mountes med block cache og `direct_io` | Med standardindstillingen fejler ingest, og uden `direct_io` ser en pod ikke en andens ændringer |
 | 2026-12-22 | Workload identity med kun token; lagerkontoen har nøgler slået fra | Ingen hemmeligheder i klyngen, i filer eller i Terraform-state til lageret |
 | 2026-12-22 | NetworkPolicies med default-deny i `deploy/base/` | Samme regler i k3d og Azure, så de kan afprøves lokalt |
+| 2026-12-22 | Rust-serveren regner på tokios egen tråd, ikke `spawn_blocking` | Kaldet tager under 1 ms, og de ekstra tråde gav under det halve gennemløb på 1 CPU, se `docs/benchmark.md` |

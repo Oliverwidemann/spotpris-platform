@@ -11,4 +11,6 @@ arrow.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 parquet.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true

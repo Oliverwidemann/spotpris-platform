@@ -12,7 +12,7 @@ Krav fra den oprindelige halvårsplan og hvor beviset findes.
 | Model gemt som artefakt | 1 | Færdig | `model/src/spotpris_model/train.py` |
 | Python-server med egne metrics i k3d | 3 | Færdig | `deploy/base/serving.yaml`, `make demo` |
 | Daglig drift og overvågning af MAE | 4 | Færdig | CronJobs, Prometheus og Grafana i `deploy/base/`, `docs/drift.md` |
-| Rust-server og benchmark | 5 | Mangler | |
+| Rust-server og benchmark | 5 | Færdig | `rust/server`, `scripts/parity.py`, `docs/benchmark.md` |
 | Backtesting med walk-forward og look-ahead bias | 6 | Mangler | |
 | Trusselmodel, RBAC, secrets, NetworkPolicies, scanning | 7 | Færdig | `docs/trusselmodel.md`, `docs/sikkerhed.md`, `make sikkerhed-test` |
 | Git-historik scannet for hemmeligheder | 0 | Færdig | gitleaks i CI |
